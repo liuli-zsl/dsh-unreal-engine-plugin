@@ -1,9 +1,9 @@
-# dsh-unreal-engine-skills
+# Unreal Engine Plugin for DeepSeek Harness
 
 English | [中文](README.zh.md)
 
 Connect DeepSeek Harness to Unreal Editor to read the open level and work with actors, assets and editor toolsets.
-Version **1.2.3** uses one Harness installation for UE 5.8 and 5.9. It includes an unofficial port of Epic's Claude Code skills and a version-aware lookup for engine workflows.
+Version **1.2.4** uses one Harness installation for UE 5.8 and 5.9. It includes an unofficial port of Epic's Claude Code skills and a version-aware lookup for engine workflows.
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic's original plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -13,18 +13,20 @@ Version **1.2.3** uses one Harness installation for UE 5.8 and 5.9. It includes 
 
 Use DeepSeek Harness `>=0.2.0-rc.2 <0.3.0` and an editor build that includes Unreal MCP and the toolsets you need. [Package manifest](package.json) · [Engine versions checked](#status-and-verification-boundary)
 
+The GitHub repository is now `dsh-unreal-engine-plugin`. The Harness package remains `dsh-unreal-engine-skills`. Use the GitHub command below while the catalog still uses the former repository name. Existing installations keep their package ID and port.
+
 ### From the plugin market
 
 1. Open **Discover** in `dshmarket` and install `dsh-unreal-engine-skills` by `liuli-zsl`. The market installs from the public `main` branch. [Catalog entry](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-skills/)
 2. Open the target Unreal project. Enable Unreal MCP and All Toolsets (or the individual toolsets you need) and restart the editor if prompted. If the MCP server is stopped, run `ModelContextProtocol.StartServer` in the editor console. [Editor setup](#editor-setup-once-per-project)
 3. In Harness, ask **“Use Unreal MCP to read the name of the current level.”** Compare the returned name with the level open in that editor. [Connection checks](#verify)
 
-Existing GitHub installs can check for updates in `dshmarket`. For installation or connection problems, contact the maintainer, `liuli-zsl`, through [GitHub Issues](https://github.com/liuli-zsl/dsh-unreal-engine-skills/issues).
+Existing GitHub installs can check for updates in `dshmarket`. For installation or connection problems, contact the maintainer, `liuli-zsl`, through [GitHub Issues](https://github.com/liuli-zsl/dsh-unreal-engine-plugin/issues).
 
 ### From GitHub
 
 ```sh
-dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-skills
+dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 ```
 
 The command above targets `dsh web`. On the official Desktop app, prefer the app's **Plugins**

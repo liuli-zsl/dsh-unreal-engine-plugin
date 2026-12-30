@@ -1,17 +1,17 @@
 {
   "name": "dsh-unreal-engine-skills",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Connect DeepSeek Harness to Unreal Editor and find UE 5.8 or 5.9 workflows for the target project, with three Epic client skills, offline guidance and live skill discovery.",
   "private": true,
   "author": "liuli-zsl",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/liuli-zsl/dsh-unreal-engine-skills.git"
+    "url": "git+https://github.com/liuli-zsl/dsh-unreal-engine-plugin.git"
   },
   "bugs": {
-    "url": "https://github.com/liuli-zsl/dsh-unreal-engine-skills/issues"
+    "url": "https://github.com/liuli-zsl/dsh-unreal-engine-plugin/issues"
   },
-  "homepage": "https://github.com/liuli-zsl/dsh-unreal-engine-skills#readme",
+  "homepage": "https://github.com/liuli-zsl/dsh-unreal-engine-plugin#readme",
   "keywords": [
     "deepseek-harness",
     "dsh",

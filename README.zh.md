@@ -3,7 +3,7 @@
 [English](README.md) | 中文
 
 用 DeepSeek Harness 连接 Unreal Editor，读取当前关卡，或通过编辑器工具集操作 Actor 和资产。
-插件当前版本为 **1.2.4**。同一份 Harness 安装支持 UE 5.8 和 5.9，包含从 Epic 的 Claude Code 插件移植的技能，以及按目标版本查询引擎工作流的入口。
+插件当前版本为 **1.2.5**。同一份 Harness 安装支持 UE 5.8 和 5.9，包含从 Epic 的 Claude Code 插件移植的技能，以及按目标版本查询引擎工作流的入口。
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic 上游插件](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -13,11 +13,11 @@
 
 需要 DeepSeek Harness `>=0.2.0-rc.2 <0.3.0`，以及包含 Unreal MCP 和所需工具集的编辑器。[包清单](package.json) · [已核对的引擎版本](#平台与验证边界)
 
-GitHub 仓库现名为 `dsh-unreal-engine-plugin`，Harness 加载的包名仍是 `dsh-unreal-engine-skills`。市场目录更新前可用下方 GitHub 命令安装。已有安装无需改包名或端口。
+市场条目和 GitHub 仓库都叫 `dsh-unreal-engine-plugin`。Harness 加载的包名仍是 `dsh-unreal-engine-skills`。已有安装无需改包名或端口。
 
 ### 从插件市场安装
 
-1. 在 `dshmarket` 的「发现」中搜索 `dsh-unreal-engine-skills`，安装作者为 `liuli-zsl` 的条目。市场从公开的 `main` 分支安装。[市场条目](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-skills/)
+1. 在 `dshmarket` 的「发现」中搜索 [dsh-unreal-engine-plugin](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-plugin/)，安装作者为 `liuli-zsl` 的条目。如果搜不到，可以[从 GitHub 安装](#从-github-安装)。两种方式都使用公开的 `main` 分支。
 2. 打开目标 Unreal 工程，启用 Unreal MCP 和 All Toolsets（或所需的独立工具集），按提示重启编辑器。如果 MCP 服务尚未启动，在编辑器控制台运行 `ModelContextProtocol.StartServer`。[编辑器侧配置](#编辑器侧配置每个工程一次)
 3. 在 Harness 中输入 **“用 Unreal MCP 读取当前打开的关卡名。”** 将返回的名称与目标编辑器中打开的关卡核对。[连接验证](#验证)
 

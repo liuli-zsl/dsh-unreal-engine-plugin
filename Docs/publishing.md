@@ -17,6 +17,7 @@ Check the candidate commit locally. After publishing, read the version and commi
 - [x] `dsh-plugin` topic on the GitHub repository (required by the list's CI).
 - [ ] For a market update, confirm that the default branch points to the approved commit. For a GitHub Release, confirm that its tag resolves to the approved commit.
 - [x] [Listing PR #8355](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/8355) merged on 2026-10-20 at 17:52:16 UTC.
+- [x] [Rename PR #28337](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28337) merged on 2026-12-30 at 19:53:40 UTC. The [maintainer retained the original listing date](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/28337#issuecomment-8233192362).
 - [ ] Screenshots added (optional, recommended — see below).
 
 ## Releasing
@@ -62,7 +63,7 @@ an entry **to that list repository** — not to the market application repositor
 (`dsh-market/dsh-market`). Rules and review criteria are documented in its
 [contributing.md](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md).
 
-The plugin is [listed in the catalog](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-skills/); PR #8355 is merged. This link identifies the original listing. The local YAML describes the renamed repository. Changing the checkout does not submit a catalog update.
+The [live catalog entry](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-plugin/) installs `github:liuli-zsl/dsh-unreal-engine-plugin`. Harness keeps the package ID `dsh-unreal-engine-skills` so existing installations can receive updates.
 
 The catalog's npm-version index for Harness 0.2.1+ **Plugins → Discover** has narrower coverage than its full GitHub catalog. The upstream [index generator](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/lib/market-index.mjs) requires an npm package, an exact version and its publish time; it currently skips GitHub-only entries. This is a generator limitation, not a requirement of every Discover index.
 
@@ -71,8 +72,7 @@ On 2026-10-21, the [full catalog](https://awesome-dsh-plugin.com/plugins.json) i
 ### Submission steps
 
 1. Add the `dsh-plugin` topic to this repository (required; CI reads it).
-2. For a repository rename, update the existing entry in a fork of `awesome-dsh-plugin`. Rename `data/plugins/liuli-zsl__dsh-unreal-engine-skills.yml` to the following path, keeping a single entry:
-   `data/plugins/liuli-zsl__dsh-unreal-engine-plugin.yml`
+2. To update the listing, edit the existing `data/plugins/liuli-zsl__dsh-unreal-engine-plugin.yml` in a fork of `awesome-dsh-plugin`. Keep a single entry for this plugin.
 
    The ready-to-copy source is [`marketplace/liuli-zsl__dsh-unreal-engine-plugin.yml`](marketplace/liuli-zsl__dsh-unreal-engine-plugin.yml):
 
@@ -116,7 +116,7 @@ On 2026-10-21, the [full catalog](https://awesome-dsh-plugin.com/plugins.json) i
 ### Updating an existing dshmarket installation
 
 1. After each plugin change, ask the maintainer whether to publish the tested branch and version to `dshmarket`. An explicit market update request for the current change supplies that approval.
-2. Find this repository in the [public catalog](https://awesome-dsh-plugin.com/plugins.json) and read its `install` field. After the catalog rename, expect `github:liuli-zsl/dsh-unreal-engine-plugin`. An entry ending in `-skills` still points at the previous address. The installed package ID stays `dsh-unreal-engine-skills`. For a version update, push the approved release commit to `main`. The market checks the upstream package version for this GitHub source.
+2. Find this repository in the [public catalog](https://awesome-dsh-plugin.com/plugins.json) and confirm that its `install` field uses `github:liuli-zsl/dsh-unreal-engine-plugin`. For a version update, push the approved release commit to `main`. The market checks the upstream package version for this GitHub source.
 3. Verify the commit advertised by the install target with `git ls-remote --symref origin HEAD` and read `package.json` at that exact public commit. Check that the previous GitHub-installed version is offered the update and that the new version is reported current. A local `link:` checkout uses the files on disk.
 
 For changes to the listing's description, category or install source, update the existing `data/plugins/liuli-zsl__dsh-unreal-engine-plugin.yml` through a PR in the catalog repository. Verify the generated catalog after merge.

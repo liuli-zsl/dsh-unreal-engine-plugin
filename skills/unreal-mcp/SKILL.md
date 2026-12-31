@@ -7,9 +7,11 @@ description: "Use for independent Unreal Insights or .utrace analysis, engine up
 
 ## Choose the connection
 
-- For an existing `.utrace`, a PICO headset recording, CSV counters or a frame-time investigation, start with `../all-skills/references/unreal-mcp/insights.md`. Harness exposes the independent `mcp__unreal-insights__` namespace over stdio. Call its `list_toolsets` and `describe_toolset` before using `trace_open` and `call_tool`. Verify the platform, channels and time range. Never start a recording without authorization. An existing trace can be analyzed with the editor closed.
-- When comparing engine versions or tracking down a missing tool, follow `../all-skills/references/unreal-mcp/discovery.md`. From the sibling `all-skills` directory, use `scripts/review_release.py` for official changes, `scripts/audit_engine.py` for installed capabilities, and `scripts/audit_registry.py` for the confirmed live registry. Confirm the endpoint first and keep private inventory data local.
-- These sibling paths are relative to this skill's directory. If missing, follow the bundle README to link the library. For a client without the stdio row, use the linked `../all-skills/references/client.md` command-line instructions. No library is required for the editor flow below.
+For the shared references and scripts in this section, read `../all-skills/library.json` relative to this skill and resolve the paths below against its absolute `root`. If that file is absent, legacy installations may have directory links under `../all-skills/`. The live editor instructions use this skill's own directory and require no shared library.
+
+- For an existing `.utrace`, a PICO headset recording, CSV counters or a frame-time investigation, start with `references/unreal-mcp/insights.md`. Harness exposes the independent `mcp__unreal-insights__` namespace over stdio. Call its `list_toolsets` and `describe_toolset` before using `trace_open` and `call_tool`. Verify the platform, channels and time range. Never start a recording without authorization. An existing trace can be analyzed with the editor closed.
+- When comparing engine versions or tracking down a missing tool, follow `references/unreal-mcp/discovery.md`. Use `scripts/review_release.py` for official changes, `scripts/audit_engine.py` for installed capabilities, and `scripts/audit_registry.py` for the confirmed live registry. Confirm the endpoint first and keep private inventory data local.
+- For a client without the stdio row, see `references/client.md`. If the library is missing, follow the bundle README to configure its path.
 
 ## Live editor
 
@@ -66,7 +68,7 @@ A relevant project skill's instructions take precedence over your generic defaul
 
 ## Companion skills
 
-- **`all-skills`** provides versioned development references and cross-version topics when the shared library is linked.
+- **`all-skills`** provides versioned development references and cross-version topics when the shared library is configured.
 - **`unreal-engine-workflows`** finds UE 5.8 or 5.9 engine workflows, their installed sources and the UE 5.9 Canvas routes. Use it to check version applicability or to read guidance without an editor.
 - **`create-toolset`**: use when authoring a new toolset or adding tools to an existing one. Covers design principles, C++ and Python conventions, registration, error handling, and testing.
 - **`unreal-skill`**: use when creating, updating, or reviewing an Agent Skill. Covers what makes a good skill and how to structure one.

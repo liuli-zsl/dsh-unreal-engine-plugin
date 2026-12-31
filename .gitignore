@@ -19,6 +19,7 @@ logs/
 /Docs/Plan/
 /Tools/Docs/Plan/
 
-# Shared source directories are linked by the library's link_plugin.py.
+# Local library path and legacy directory links
+/skills/all-skills/library.json
 /skills/all-skills/references
 /skills/all-skills/scripts

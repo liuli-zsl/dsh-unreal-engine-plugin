@@ -54,7 +54,7 @@ the endpoint preserves the MCP row's explicit headers, timeout and reconnect set
 
 ### Independent Unreal Insights
 
-The optional `unreal-insights` row uses Python 3.11+ and the linked `skills/all-skills/scripts/insights_mcp.py` in the active profile's plugin directory. It communicates over stdio independently of `unreal-mcp`, the port form and `UNREAL_MCP_URL`. If the script was absent at startup, connect the library and restart Harness. Set `UE_ENGINE_ROOT` before launch to select an installation with UnrealInsightsMCP. If only `insights_status` is available, read its diagnostic before proceeding. No editor, project change or new recording is needed for an existing trace.
+The optional `unreal-insights` row reads the absolute library root from the installed plugin's `skills/all-skills/library.json`. It launches `scripts/insights_mcp.py` from that root using Python 3.11+. Older installations without the JSON file can still use the directory links. It communicates over stdio independently of `unreal-mcp`, the port form and `UNREAL_MCP_URL`. If the script was absent at startup, configure the library path and restart Harness. Set `UE_ENGINE_ROOT` before launch to select an installation with UnrealInsightsMCP. If only `insights_status` is available, read its diagnostic before proceeding. No editor, project change or new recording is needed for an existing trace.
 
 ## 4. Optional: install the proxy
 

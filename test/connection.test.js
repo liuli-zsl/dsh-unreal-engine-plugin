@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { apply, Config } from '../lib/index.js'
+import resolveLibrary from '../lib/library.cjs'
 
 const referenceRoot = new URL('../skills/all-skills/', import.meta.url)
-const linked = existsSync(new URL('references/sources.json', referenceRoot))
+const configFile = new URL('library.json', referenceRoot)
+const linked = Boolean(resolveLibrary().root)
 const baseSkills = ['create-toolset', 'unreal-engine-workflows', 'unreal-mcp', 'unreal-skill']
 
 const defaults = {
@@ -149,6 +152,10 @@ test('the optional library resolves through the registered runtime directory', {
   const { skills } = await runPlugin()
   const library = skills.find(x => x.name === 'all-skills')
   const root = library.resourceBase.path
+  const expectedLibrary = existsSync(configFile)
+    ? join(JSON.parse(readFileSync(configFile, 'utf8')).root)
+    : join(fileURLToPath(referenceRoot), '.')
+  assert.equal(root, expectedLibrary)
   const sources = JSON.parse(readFileSync(join(root, 'references', 'sources.json')))
   for (const [group, count] of [['ue5.8', 106], ['ue5.9', 125], ['shared', 4]]) {
     assert.ok(existsSync(join(root, 'references', group + '.md')))
@@ -158,10 +165,58 @@ test('the optional library resolves through the registered runtime directory', {
     assert.ok(existsSync(join(root, 'scripts', script + '.py')), script)
   }
   const mcp = skills.find(x => x.name === 'unreal-mcp')
+  assert.ok(mcp.content.includes('../all-skills/library.json'))
   for (const name of ['discovery', 'insights']) {
-    const path = '../all-skills/references/unreal-mcp/' + name + '.md'
-    assert.ok(mcp.content.includes(path) && existsSync(join(mcp.resourceBase.path, path)))
+    const path = 'references/unreal-mcp/' + name + '.md'
+    assert.ok(mcp.content.includes(path) && existsSync(join(root, path)))
   }
+})
+
+function libraryFixture(t) {
+  const base = mkdtempSync(join(tmpdir(), 'dsh-library-'))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const entry = join(base, 'entry')
+  const library = join(base, 'UE 资料库')
+  const config = join(entry, 'library.json')
+  for (const root of [entry, library]) {
+    mkdirSync(join(root, 'references'), { recursive: true })
+    writeFileSync(join(root, 'references', 'sources.json'), '{}')
+    mkdirSync(join(root, 'scripts'))
+    writeFileSync(join(root, 'scripts', 'insights_mcp.py'), '')
+  }
+  return { entry, library, config }
+}
+
+test('the explicit library root wins over legacy resources and resolves the script there', t => {
+  const { entry, library, config } = libraryFixture(t)
+  assert.equal(resolveLibrary(entry).root, entry)
+  writeFileSync(config, JSON.stringify({ root: library.replaceAll('\\', '/') }))
+  const insights = join(library, 'scripts', 'insights_mcp.py')
+  assert.deepEqual(resolveLibrary(entry), { root: library, insights })
+  rmSync(insights)
+  assert.deepEqual(resolveLibrary(entry), { root: library, insights: undefined })
+})
+
+test('invalid library settings never select stale scripts', t => {
+  const { entry, library, config } = libraryFixture(t)
+  for (const raw of ['not-json', '{}', '{"root":"relative"}', '{"root":123}', JSON.stringify({ root: join(library, 'gone') })]) {
+    writeFileSync(config, raw)
+    assert.deepEqual(resolveLibrary(entry), {})
+  }
+  assert.deepEqual(resolveLibrary(join(entry, 'empty')), {})
+})
+
+test('a checkout without library resources still registers the four core skills', async t => {
+  for (const method of ['statSync', 'lstatSync']) {
+    const stat = fs[method]
+    t.mock.method(fs, method, (file, options) => {
+      if (String(file).startsWith(fileURLToPath(referenceRoot))) return undefined
+      return stat(file, options)
+    })
+  }
+  const result = await runPlugin()
+  assert.deepEqual(result.skills.map(skill => skill.name).sort(), baseSkills)
+  assert.deepEqual(result.writes, [])
 })
 
 test('a rejected config edit reports a warning without an unhandled rejection', async () => {

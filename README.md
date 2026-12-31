@@ -3,7 +3,7 @@
 English | [中文](README.zh.md)
 
 Connect DeepSeek Harness to Unreal Editor to read the open level and work with actors, assets and editor toolsets.
-Version **1.3.0** supports UE 5.8 and 5.9. [Link the shared library](#link-the-shared-library) for 235 development topics, upgrade checks and independent Unreal Insights analysis.
+Version **1.3.1** supports UE 5.8 and 5.9. [Set the shared library path](#set-the-shared-library-path) for 235 development topics, upgrade checks and independent Unreal Insights analysis.
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic's original plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -37,26 +37,30 @@ The [bundle patch](cordis.patch.yml) registers this package as `unreal-engine-sk
 
 ### From a local checkout (development)
 
-Point the Harness plugin manager's `install_bundle` at this directory, or add the directory with
-`dsh plugin add`. When installed as a link to this checkout, run `pnpm install --frozen-lockfile`
-here first: the host-side dependency (`@deepseek-ai/schemastery`) must be present in this
-repository's `node_modules`, otherwise the plugin row silently stays inactive and none of the
-skills, context injection or port form work.
+For local development, point Harness at the checkout with `link:<absolute-plugin-directory>`. From the repository root, first run `pnpm install --frozen-lockfile` so the host can load `@deepseek-ai/schemastery`. In Desktop, enter the link in the plugin manager. For a web profile, use the CLI with the actual absolute path.
 
-### Link the shared library
+```sh
+dsh plugin --profile web add "link:<absolute-plugin-directory>"
+```
 
-Use a single trusted checkout of [unreal-engine-skills-library](https://github.com/liuli-zsl/unreal-engine-skills-library) with `Tools/link_plugin.py`. Leave the standalone skill unregistered to avoid duplicate entries. From the installed bundle directory containing `package.json` and `skills/`, run the following with Python 3.11+ and the actual library path. Use `python3` on macOS or Linux.
+If the profile already uses this link, leave it in place. The package manager may expose the source as a directory junction under `node_modules` on Windows.
+
+### Set the shared library path
+
+Use a single trusted checkout of [unreal-engine-skills-library](https://github.com/liuli-zsl/unreal-engine-skills-library) whose `Tools/link_plugin.py` writes `library.json`. Leave the standalone skill unregistered to avoid duplicate entries. From the installed bundle directory containing `package.json` and `skills/`, run the following with Python 3.11+ and the actual library path. Use `python3` on macOS or Linux.
 
 ```sh
 python -B "<library>/Tools/link_plugin.py" .
 python -B "<library>/Tools/link_plugin.py" . --check
 ```
 
-The two directory links under `skills/all-skills/` target the library's `references/` and `scripts/`. The profile's package link can keep using the plugin checkout. Restart Harness after linking and repeat the check if an update replaces the installed package directory. Without the links the four original skills and the editor connection remain available.
+The tool records the library's absolute root in `skills/all-skills/library.json`. The plugin reads references and scripts directly from that checkout. Git and the distribution package exclude this machine-specific file. A previous installation with directory links still works when the file is absent. If the file exists but is invalid, the plugin leaves the optional library disabled. The four core skills and the editor connection remain available.
 
-- **References.** Ask for a UE 5.9 Gameplay topic using [all-skills](skills/all-skills/SKILL.md). The linked library supplies 106 UE 5.8 topics, 125 UE 5.9 topics and four shared topics. Individual sources retain their own licenses.
-- **Recorded traces.** Ask for the available Insights toolsets, then provide an existing `.utrace`. The independent stdio client runs the linked `insights_mcp.py` with `python` on Windows or `python3` elsewhere. A compatible installation containing `UnrealInsightsMCP` is required. Set `UE_ENGINE_ROOT` before launching Harness to choose it. The editor can stay closed. If only `insights_status` appears, read its diagnostic. If the row is absent, verify the links and the interpreter on the host's PATH.
-- **Engine upgrades.** Ask the [unreal-mcp skill](skills/unreal-mcp/SKILL.md) to compare release notes, installed engine files and the confirmed live registry. The linked scripts are `review_release.py`, `audit_engine.py` and `audit_registry.py`. The release check also accepts saved HTML.
+Restart Harness after setup. Recheck the path after moving either checkout or replacing a package during an upgrade.
+
+- **References.** Ask for a UE 5.9 Gameplay topic using [all-skills](skills/all-skills/SKILL.md). The library supplies 106 UE 5.8 topics, 125 UE 5.9 topics and four shared topics. Individual sources retain their own licenses.
+- **Recorded traces.** Ask for the available Insights toolsets, then provide an existing `.utrace`. The independent stdio client runs `scripts/insights_mcp.py` from the library with `python` on Windows or `python3` elsewhere. A compatible installation containing `UnrealInsightsMCP` is required. Set `UE_ENGINE_ROOT` before launching Harness to choose it. The editor can stay closed. If only `insights_status` appears, read its diagnostic. If the row is absent, verify the library path and the interpreter on the host's PATH.
+- **Engine upgrades.** Ask the [unreal-mcp skill](skills/unreal-mcp/SKILL.md) to compare release notes, installed engine files and the confirmed live registry. The library scripts are `review_release.py`, `audit_engine.py` and `audit_registry.py`. The release check also accepts saved HTML.
 
 ### Connection logs on Harness 0.4
 
@@ -105,7 +109,7 @@ With the editor running, ask the agent to read the current level. With tool sear
 
 ## Find skills for your project
 
-Ask Harness **“Find the Blueprint editing workflow for this project.”** Three skills come from Epic's Claude Code plugin. The fourth, `unreal-engine-workflows`, selects engine guidance for your target. Linking the library enables the fifth, `all-skills`, for development references. [Lookup instructions](skills/unreal-engine-workflows/SKILL.md)
+Ask Harness **“Find the Blueprint editing workflow for this project.”** Three skills come from Epic's Claude Code plugin. The fourth, `unreal-engine-workflows`, selects engine guidance for your target. Setting the library path enables the fifth, `all-skills`, for development references. [Lookup instructions](skills/unreal-engine-workflows/SKILL.md)
 
 | Source | UE version | What you can use |
 | --- | --- | --- |
@@ -130,6 +134,8 @@ full threat model.
 
 ## Status and verification boundary
 
+**1.3.1.** The tests cover explicit paths, legacy links, missing or malformed configuration and registration of the four core skills without the library. The [Desktop smoke test](test/harness-smoke.mjs) checks that the skill resource directory and the Insights process agree on the library root.
+
 **1.3.0.** The [isolated smoke test](test/harness-smoke.mjs) ran with Desktop 0.4.0-rc.1 and Harness runtime 0.4.0-rc.2. The registry loaded five skills and the MCP client discovered four standalone Insights tools. The runtime read Blueprint Basics on UE 5.8.4 and 5.9.0, and the independent analysis service returned frame statistics from an existing trace. These tests used the bundled host modules outside the desktop UI.
 
 In isolated projects, the MCP client bundled with Harness 0.2.2-rc.5 read Blueprint Basics on UE 5.8 and all three new workflows on UE 5.9. UE 5.8 logs a `server/discover` error. The client falls back successfully, but the commandlet still exits with code 1. [Troubleshooting](skills/unreal-mcp/references/operations.md#troubleshooting-matrix)
@@ -144,7 +150,7 @@ In isolated projects, the MCP client bundled with Harness 0.2.2-rc.5 read Bluepr
 | [`cordis.patch.yml`](cordis.patch.yml) | Bundle, editor HTTP client and optional standalone Insights stdio client. |
 | [`lib/index.js`](lib/index.js) | Host half: skill registration from `skills/`, Unreal project detection and system-prompt context injection, the volatile `Config` (`port`, `path`) and the url sync. |
 | [`lib/client.js`](lib/client.js) | Browser half: a hand-written `__ModuleLoader__.load` bundle (no build step) rendering the port form on the bundle page and the "Configure" entry on the `unreal-mcp` row. |
-| [`skills/`](skills/) | Five skill entries, including the linked library entry, MCP connection guides, versioned catalogs and the offline reader. |
+| [`skills/`](skills/) | Five skill entries, including the shared library entry, MCP connection guides, versioned catalogs and the offline reader. |
 | `locale/` | Localization dictionaries. |
 | [`Docs/publishing.md`](Docs/publishing.md) | Release, npm and plugin-market submission steps. |
 | [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | License and upstream attribution. |
@@ -155,7 +161,7 @@ In isolated projects, the MCP client bundled with Harness 0.2.2-rc.5 read Bluepr
   — the upstream Claude Code plugin (MIT). This repository is a port of it.
 - [PeterTXPan/dsh-unreal-mcp](https://github.com/PeterTXPan/dsh-unreal-mcp) — another unofficial
   DeepSeek Harness bundle for the Unreal MCP server, independently maintained. This project
-  supports port changes from the plugin page, linked documentation and standalone Insights.
+  supports port changes from the plugin page, shared references and standalone Insights.
 
 ## Development
 
@@ -167,7 +173,7 @@ Run `pnpm install --frozen-lockfile --ignore-scripts`, then `pnpm test`. The tes
 runner and do not compile code. The CI workflow runs the same checks on Node 22 and 24; its remote
 result must be checked after pushing.
 
-For a local Desktop installation, run `test/harness-smoke.mjs` using Desktop's Electron executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). Pass the Desktop `resources` directory and the profile directory as two arguments. It requires a profile linked to this checkout, the library links and a compatible Insights installation. It runs no model turns, opens no editor and writes no profile settings.
+For a local Desktop installation, run `test/harness-smoke.mjs` using Desktop's Electron executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). Pass the Desktop `resources` directory and the profile directory as two arguments. It requires a profile linked to this checkout, a configured library path and a compatible Insights installation. It runs no model turns, opens no editor and writes no profile settings.
 
 ## License
 

@@ -32,14 +32,18 @@
     # library disables only the recording service, with no editor retries.
     - id: unreal-insights
       name: '@deepseek-ai/dsh-mcp-client'
-      disabled: !!js "!ctx.get('profileContext')?.dir || !process.getBuiltinModule('node:fs').existsSync(ctx.get('profileContext').dir + '/node_modules/dsh-unreal-engine-skills/skills/all-skills/scripts/insights_mcp.py')"
+      disabled: !!js >-
+        !ctx.get('profileContext')?.dir ||
+        !process.getBuiltinModule('node:fs').existsSync(ctx.get('profileContext').dir + '/node_modules/dsh-unreal-engine-skills/lib/library.cjs') ||
+        !process.getBuiltinModule('node:module').createRequire(ctx.get('profileContext').dir + '/package.json')('./node_modules/dsh-unreal-engine-skills/lib/library.cjs')().insights
       config:
         serverName: unreal-insights
         transport: stdio
         command: !!js "process.platform === 'win32' ? 'python' : 'python3'"
         args:
           - '-B'
-          - !!js ctx.get('profileContext').dir + '/node_modules/dsh-unreal-engine-skills/skills/all-skills/scripts/insights_mcp.py'
+          - !!js >-
+            process.getBuiltinModule('node:module').createRequire(ctx.get('profileContext').dir + '/package.json')('./node_modules/dsh-unreal-engine-skills/lib/library.cjs')().insights
         env:
           PYTHONUTF8: '1'
         failOnStartupError: false

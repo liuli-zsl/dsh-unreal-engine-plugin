@@ -1,7 +1,7 @@
 // Run with Desktop's Electron in Node mode. Only this checkout's bundle patch is
 // read. No app UI, profile edits, model calls, editor connection or trace recording.
 import assert from 'node:assert/strict'
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -36,11 +36,15 @@ try {
   const names = (await ctx.skills.list()).map(skill => skill.name).sort()
   assert.deepEqual(names, ['all-skills', 'create-toolset', 'unreal-engine-workflows', 'unreal-mcp', 'unreal-skill'])
   const skill = await ctx.skills.get('all-skills')
-  assert.equal(skill.resourceBase.path, join(root, 'skills', 'all-skills'))
+  const entry = join(root, 'skills', 'all-skills')
+  const config = join(entry, 'library.json')
+  const expected = existsSync(config) ? resolve(JSON.parse(readFileSync(config, 'utf8')).root) : entry
+  assert.equal(skill.resourceBase.path, expected)
+  console.log('Library', expected)
   console.log('Harness', boot.getDshRuntimeVersion(), names)
 
   const row = interpolate(ctx, insights)
-  assert.equal(row.disabled, false, 'Check the two library links')
+  assert.equal(row.disabled, false, 'Check the shared library path')
   assert.equal(row.config.transport, 'stdio')
   assert.equal(realpathSync(row.config.args[1]), realpathSync(join(skill.resourceBase.path, 'scripts', 'insights_mcp.py')))
   // Capture the actual MCP client definitions without starting an agent.

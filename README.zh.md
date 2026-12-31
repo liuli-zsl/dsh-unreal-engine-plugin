@@ -3,7 +3,7 @@
 [English](README.md) | 中文
 
 用 DeepSeek Harness 连接 Unreal Editor，读取当前关卡，或通过编辑器工具集操作 Actor 和资产。
-插件当前版本为 **1.2.5**。同一份 Harness 安装支持 UE 5.8 和 5.9，包含从 Epic 的 Claude Code 插件移植的技能，以及按目标版本查询引擎工作流的入口。
+插件当前版本为 **1.3.0**，支持 UE 5.8 和 5.9。[链接共享资料库](#链接共享资料库)后可查 235 个开发专题、复查引擎升级和独立分析 Unreal Insights 录制。
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic 上游插件](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -11,7 +11,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `>=0.2.0-rc.2 <0.3.0`，以及包含 Unreal MCP 和所需工具集的编辑器。[包清单](package.json) · [已核对的引擎版本](#平台与验证边界)
+需要 DeepSeek Harness `>=0.2.0-rc.2 <0.5.0-0`，以及包含 Unreal MCP 和所需工具集的编辑器。[包清单](package.json) · [已核对的引擎版本](#平台与验证边界)
 
 市场条目和 GitHub 仓库都叫 `dsh-unreal-engine-plugin`。Harness 加载的包名仍是 `dsh-unreal-engine-skills`。已有安装无需改包名或端口。
 
@@ -31,8 +31,7 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 
 以上命令用于 `dsh web`。官方桌面端优先从应用内的**插件**页填写 GitHub 来源安装。
 命令行管理 `desktop` 需要使用 Desktop 安装的命令，先初始化 profile 并完全退出应用；npm 安装的 CLI
-不能管理该 profile。参见[官方 CLI 说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)。bundle 补丁会插入
-`unreal-engine-skills`（本包）与 `unreal-mcp`（`@deepseek-ai/dsh-mcp-client`）两行。
+不能管理该 profile。参见[官方 CLI 说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)。[插件补丁](cordis.patch.yml)注册 `unreal-engine-skills` 和两个独立的 MCP 客户端，`unreal-mcp` 连接编辑器，`unreal-insights` 按需分析录制。
 
 ### 从本地目录安装（开发）
 
@@ -40,6 +39,27 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 安装到本地检出目录时，先在本仓库执行 `pnpm install --frozen-lockfile`：host 半依赖
 （`@deepseek-ai/schemastery`）必须落在本仓库的 `node_modules`，否则插件行会静默保持未激活，技能注册、
 上下文注入与插件页表单全部不生效。
+
+### 链接共享资料库
+
+准备一份可信的 [unreal-engine-skills-library](https://github.com/liuli-zsl/unreal-engine-skills-library) 本地仓库，确认其中包含 `Tools/link_plugin.py`。各插件可以共用这一个目录。保留通用库源码，避免再把它注册成独立技能。进入实际安装的插件根目录（包含 `package.json` 和 `skills/`），把下方的 `<library>` 替换为资料库路径，使用 Python 3.11 或更高版本执行。macOS 或 Linux 使用 `python3`。
+
+```sh
+python -B "<library>/Tools/link_plugin.py" .
+python -B "<library>/Tools/link_plugin.py" . --check
+```
+
+`skills/all-skills/` 下的两条目录链接指向资料库的 `references/` 和 `scripts/`。Harness 可以继续通过 profile 的包链接直接加载本地插件。建立链接后重启 Harness。若升级时更换了安装目录，请再次核对链接。未连接资料库时，原有四个技能和编辑器连接仍可用。
+
+- **开发专题。** 让 [all-skills](skills/all-skills/SKILL.md) 查一个 UE 5.9 Gameplay 专题。链接的资料库提供 106 个 UE 5.8 专题、125 个 UE 5.9 专题和 4 个通用专题。各来源保留原有许可。
+- **已有录制。** 让 Harness 先列出 Insights 工具集，再提供已有的 `.utrace` 文件。独立 stdio 客户端通过 Windows 上的 `python` 或其他平台的 `python3` 运行链接的 `insights_mcp.py`。本机需要带 `UnrealInsightsMCP` 的兼容安装。可在启动 Harness 前设置 `UE_ENGINE_ROOT` 指定安装位置。编辑器可以关闭。若只出现 `insights_status`，请先看诊断。若没有该服务，请核对目录链接和宿主 PATH 中的解释器。
+- **引擎升级。** 让 [unreal-mcp](skills/unreal-mcp/SKILL.md) 核对发布说明、安装文件和已确认的运行中注册表。对应脚本为 `review_release.py`、`audit_engine.py` 和 `audit_registry.py`。发布说明也可用已保存的 HTML 核对。
+
+### Harness 0.4 的连接日志
+
+用内置 MCP 客户端连接 UE 5.8.4 时，自动协商先发送 `server/discover`。该版本会记录一次未知方法，随后客户端可以回退并正常调用。UE 5.9.0 在客户端退出约 30 秒后可能记录一次 `socket_send_failure`。测试中保持连接 35 秒后仍可继续读取。
+
+用 `ListSkills` 和 `GetSkills` 核对实际调用结果。上述日志会影响无界面命令行测试的退出码，请同时检查引擎日志。若读取失败、连接期间持续报错或发生重连，请继续核对工程、端口和 MCP 状态。
 
 ## 编辑器侧配置（每个工程一次）
 
@@ -75,7 +95,7 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 
 ## 查找当前工程的技能
 
-可以对 Harness 说 **“帮我找这个工程的蓝图编辑工作流。”** 插件向 Harness 注册四个技能。前三个来自 Epic 的 Claude Code 插件，第四个 `unreal-engine-workflows` 根据目标工程和引擎版本查找指引。[查询入口](skills/unreal-engine-workflows/SKILL.md)
+可以对 Harness 说 **“帮我找这个工程的蓝图编辑工作流。”** 前三个技能来自 Epic 的 Claude Code 插件，第四个 `unreal-engine-workflows` 根据目标工程和引擎版本查找指引。链接资料库后，第五个技能 `all-skills` 提供开发专题。[查询入口](skills/unreal-engine-workflows/SKILL.md)
 
 | 来源 | 适用版本 | 可用内容 |
 | --- | --- | --- |
@@ -99,6 +119,8 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 
 ## 平台与验证边界
 
+**1.3.0。** 使用 Desktop 0.4.0-rc.1 和 Harness 运行时 0.4.0-rc.2 的宿主模块进行[隔离验证](test/harness-smoke.mjs)，技能注册表加载五个技能，MCP 客户端发现四个独立 Insights 工具。运行时从 UE 5.8.4 和 5.9.0 读取蓝图技能正文，独立分析服务返回已有录制的帧统计。这些检查在桌面界面外执行。
+
 在临时空工程中，Harness 0.2.2-rc.5 自带的 MCP 客户端成功读取 UE 5.8 的蓝图基础和 UE 5.9 的三项新增技能。UE 5.8 会将 `server/discover` 记为错误。客户端随后自动回退，实际读取成功，但命令行实例仍以 1 退出。[诊断方法](skills/unreal-mcp/references/operations.md#troubleshooting-matrix)
 
 **1.2.0 历史验证。** Harness 运行时的技能工具已加载本包查询入口。DSH MCP 客户端分别在 UE 5.8.4（CL 58902052，临时空工程的编辑器命令行实例，4 个注册键）和 UE 5.9.0（CL 60738873，运行中的编辑器工程，87 个注册键）完成只读 `ListSkills` 和 `GetSkills`。两边都取得蓝图编辑完整正文，5.9 还取得日志排查和 PCG 图生成资产的正文。已逐项核对两套安装中的 21 和 78 条来源路径。全新 Harness profile 安装和桌面插件页点击流程仍待单独验收。[验证记录](Docs/CHANGELOG.md)
@@ -108,10 +130,10 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 | 位置 | 作用 |
 | --- | --- |
 | [`package.json`](package.json) | 包清单：`dsh.bundle.patch`、`dsh.client`（浏览器半侧及其 `inject` 模块）、`exports["./client"]`、`engines.dsh` 兼容范围。 |
-| [`cordis.patch.yml`](cordis.patch.yml) | bundle 补丁层：插入 `unreal-engine-skills` 行与 `unreal-mcp` 行（`url` 默认取 `UNREAL_MCP_URL`，`!!js` 表达式）。 |
+| [`cordis.patch.yml`](cordis.patch.yml) | 注册插件、编辑器 HTTP 客户端和可选的独立 Insights stdio 客户端。 |
 | [`lib/index.js`](lib/index.js) | host 半：注册 `skills/` 下的技能、UE 工程检测与系统提示词上下文注入、volatile `Config`（`port` / `path`）、url 同步。 |
 | [`lib/client.js`](lib/client.js) | 浏览器半：手写的 `__ModuleLoader__.load` bundle（无构建步骤），渲染 bundle 页端口表单与 `unreal-mcp` 行的“配置”入口。 |
-| [`skills/`](skills/) | 四个 Harness 技能入口、MCP 连接说明、分版本工作流清单与离线读取器。 |
+| [`skills/`](skills/) | 五个技能入口（含链接的资料库）、MCP 连接说明、分版本工作流清单与离线读取器。 |
 | `locale/` | 插件本地化字典。 |
 | [`Docs/publishing.md`](Docs/publishing.md) | 发布、npm 与插件市场上架步骤。 |
 | [`LICENSE`](LICENSE)、[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | 许可证与上游署名。 |
@@ -121,8 +143,7 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 - [EpicGames/unreal-engine-skills-for-claude-code-plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
   —— 上游 Claude Code 插件（MIT），本仓库是它的移植版。
 - [PeterTXPan/dsh-unreal-mcp](https://github.com/PeterTXPan/dsh-unreal-mcp) —— 另一个独立维护的
-  DeepSeek Harness Unreal MCP bundle。本项目的差异在于插件页端口表单与热切换，以及面向当前 0.2.x
-  Harness 版本线；两者可以分别评估。
+  DeepSeek Harness Unreal MCP bundle。本插件提供插件页端口表单、连接热切换、共享专题和独立 Insights。
 
 ## 开发
 
@@ -132,6 +153,8 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 
 先执行 `pnpm install --frozen-lockfile --ignore-scripts`，再执行 `pnpm test`。测试使用 Node 内置运行器，
 不会触发编译。CI 定义为在 Node 22、24 上运行相同检查；推送后仍需确认远端 CI 的实际结果。
+
+在 Desktop 本机验证时，以 Node 模式（`ELECTRON_RUN_AS_NODE=1`）用 Desktop 的 Electron 可执行程序运行 `test/harness-smoke.mjs`，依次传入 Desktop 的 `resources` 目录和 profile 目录。需要 profile 链接到本仓库、资料库链接可用且已安装兼容的 Insights 程序。该脚本不调用模型、不打开编辑器、不写入 profile 设置。
 
 ## 许可
 

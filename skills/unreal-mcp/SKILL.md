@@ -1,9 +1,17 @@
 ---
 name: unreal-mcp
-description: "Use for live Unreal Editor actions, queries and Python scripts over MCP. Concrete triggers: run editor Python via execute_python, spawn/move/duplicate/transform actors in a level, open a `.uproject`, add things around a PlayerStart, create or edit a Blueprint/Widget/Material/Niagara/Control Rig/Sequencer/Behavior Tree/GAS ability, read or write properties on actors (e.g. `bIsLocked` on `BP_DoorActor`), Live Coding recompile after editing C++ (`AActor`, `UMyComponent::Method`, `UPROPERTY`), or modify Static/Skeletal Mesh assets. Treat as Unreal context even without the word \"Unreal\": asset prefixes `BP_`, `WBP_`, `M_`, `MI_`, `NS_`, `CR_`, `SK_`, `SM_`, `ABP_`; UE C++ types/macros; `.uproject`; Content Browser; Outliner; PlayerStart; \"in my game\" plus UE signals. Skip for: pure conceptual/docs questions, Unity, Godot, or unrelated uses of \"blueprint\"/\"sequencer\"/\"widget\"."
+description: "Use for independent Unreal Insights or .utrace analysis, engine upgrades, tool discovery, live Unreal Editor actions and editor Python over MCP. Concrete triggers: run editor Python via execute_python, spawn/move/duplicate/transform actors in a level, open a `.uproject`, add things around a PlayerStart, create or edit a Blueprint/Widget/Material/Niagara/Control Rig/Sequencer/Behavior Tree/GAS ability, read or write properties on actors (e.g. `bIsLocked` on `BP_DoorActor`), Live Coding recompile after editing C++ (`AActor`, `UMyComponent::Method`, `UPROPERTY`), or modify Static/Skeletal Mesh assets. Treat as Unreal context even without the word \"Unreal\": asset prefixes `BP_`, `WBP_`, `M_`, `MI_`, `NS_`, `CR_`, `SK_`, `SM_`, `ABP_`; UE C++ types/macros; `.uproject`; Content Browser; Outliner; PlayerStart; \"in my game\" plus UE signals. Skip for: pure conceptual/docs questions, Unity, Godot, or unrelated uses of \"blueprint\"/\"sequencer\"/\"widget\"."
 ---
 
 # Unreal MCP
+
+## Choose the connection
+
+- For an existing `.utrace`, a PICO headset recording, CSV counters or a frame-time investigation, start with `../all-skills/references/unreal-mcp/insights.md`. Harness exposes the independent `mcp__unreal-insights__` namespace over stdio. Call its `list_toolsets` and `describe_toolset` before using `trace_open` and `call_tool`. Verify the platform, channels and time range. Never start a recording without authorization. An existing trace can be analyzed with the editor closed.
+- When comparing engine versions or tracking down a missing tool, follow `../all-skills/references/unreal-mcp/discovery.md`. From the sibling `all-skills` directory, use `scripts/review_release.py` for official changes, `scripts/audit_engine.py` for installed capabilities, and `scripts/audit_registry.py` for the confirmed live registry. Confirm the endpoint first and keep private inventory data local.
+- These sibling paths are relative to this skill's directory. If missing, follow the bundle README to link the library. For a client without the stdio row, use the linked `../all-skills/references/client.md` command-line instructions. No library is required for the editor flow below.
+
+## Live editor
 
 You are wired into a live Unreal Editor through the `unreal-mcp` MCP server. The server exposes hundreds of tools across 30+ toolsets (actors, blueprints, materials, Niagara, Sequencer, Control Rigs, GAS, automation tests, Live Coding, and more) registered through Unreal's `ToolsetRegistry`. Use it to inspect and mutate live editor state instead of telling the user to do it manually.
 
@@ -58,6 +66,7 @@ A relevant project skill's instructions take precedence over your generic defaul
 
 ## Companion skills
 
+- **`all-skills`** provides versioned development references and cross-version topics when the shared library is linked.
 - **`unreal-engine-workflows`** finds UE 5.8 or 5.9 engine workflows, their installed sources and the UE 5.9 Canvas routes. Use it to check version applicability or to read guidance without an editor.
 - **`create-toolset`**: use when authoring a new toolset or adding tools to an existing one. Covers design principles, C++ and Python conventions, registration, error handling, and testing.
 - **`unreal-skill`**: use when creating, updating, or reviewing an Agent Skill. Covers what makes a good skill and how to structure one.

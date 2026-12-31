@@ -52,6 +52,10 @@ Use an integer port from 1 to 65535 and a path starting with `/` (default `/mcp`
 fragments, spaces and backslashes are rejected; percent-encode other non-path characters. Changing
 the endpoint preserves the MCP row's explicit headers, timeout and reconnect settings.
 
+### Independent Unreal Insights
+
+The optional `unreal-insights` row uses Python 3.11+ and the linked `skills/all-skills/scripts/insights_mcp.py` in the active profile's plugin directory. It communicates over stdio independently of `unreal-mcp`, the port form and `UNREAL_MCP_URL`. If the script was absent at startup, connect the library and restart Harness. Set `UE_ENGINE_ROOT` before launch to select an installation with UnrealInsightsMCP. If only `insights_status` is available, read its diagnostic before proceeding. No editor, project change or new recording is needed for an existing trace.
+
 ## 4. Optional: install the proxy
 
 Use this option if you want the client session to survive editor shutdown and startup. The editor must still run for live tool calls.

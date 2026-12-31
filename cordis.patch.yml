@@ -27,3 +27,22 @@
           maxDelayMs: 30000
           # ~1 hour of retries (at the 30s cap) while the editor boots.
           maxAttempts: 120
+
+    # Resolve against the active profile's package link. A missing shared
+    # library disables only the recording service, with no editor retries.
+    - id: unreal-insights
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: !!js "!ctx.get('profileContext')?.dir || !process.getBuiltinModule('node:fs').existsSync(ctx.get('profileContext').dir + '/node_modules/dsh-unreal-engine-skills/skills/all-skills/scripts/insights_mcp.py')"
+      config:
+        serverName: unreal-insights
+        transport: stdio
+        command: !!js "process.platform === 'win32' ? 'python' : 'python3'"
+        args:
+          - '-B'
+          - !!js ctx.get('profileContext').dir + '/node_modules/dsh-unreal-engine-skills/skills/all-skills/scripts/insights_mcp.py'
+        env:
+          PYTHONUTF8: '1'
+        failOnStartupError: false
+        toolCallTimeoutMs: 300000
+        reconnect:
+          enabled: false

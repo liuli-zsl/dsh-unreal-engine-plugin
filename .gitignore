@@ -18,3 +18,7 @@ logs/
 # 本地任务计划与进度
 /Docs/Plan/
 /Tools/Docs/Plan/
+
+# Shared source directories are linked by the library's link_plugin.py.
+/skills/all-skills/references
+/skills/all-skills/scripts

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { apply, Config } from '../lib/index.js'
+
+const referenceRoot = new URL('../skills/all-skills/', import.meta.url)
+const linked = existsSync(new URL('references/sources.json', referenceRoot))
+const baseSkills = ['create-toolset', 'unreal-engine-workflows', 'unreal-mcp', 'unreal-skill']
 
 const defaults = {
   serverName: 'unreal-mcp',
@@ -39,7 +43,6 @@ async function runPlugin({ raw = {}, config: preparedConfig, current = structure
   const ctx = {
     get: (name) => services[name], effect: (fn) => fn(), inject: () => {},
     on: (event, handler) => { handlers.set(event, handler); return () => {} },
-    root: { loader: { await: () => Promise.resolve() } },
     logger: { warn: (message) => warnings.push(message) },
   }
   const result = await Config['~standard'].validate(raw)
@@ -126,8 +129,38 @@ test('all form-built endpoints stay on HTTP loopback with no URL credentials', a
 test('missing configEditor or HMR does not prevent skill registration', async () => {
   for (const options of [{ noEditor: true }, { noHmr: true, raw: { port: 9999 } }]) {
     const result = await runPlugin(options)
-    assert.deepEqual(result.skills.map((skill) => skill.name).sort(), ['create-toolset', 'unreal-engine-workflows', 'unreal-mcp', 'unreal-skill'])
+    assert.deepEqual(result.skills.map((skill) => skill.name).sort(), linked ? ['all-skills', ...baseSkills] : baseSkills)
     assert.equal(result.warnings.length, 0)
+  }
+})
+
+test('the package ships a single library entry and keeps linked data out of the distribution', () => {
+  const { files } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
+  assert.ok(!files.includes('skills') && !files.includes('skills/all-skills'))
+  assert.deepEqual(files.filter(x => x.startsWith('skills/all-skills/')), ['skills/all-skills/SKILL.md'])
+  const body = readFileSync(new URL('SKILL.md', referenceRoot), 'utf8')
+  assert.match(body, /^---\r?\nname: all-skills\r?\ndescription: "[^\n]+"\r?\n---/)
+  for (const index of ['ue5.8.md', 'ue5.9.md', 'shared.md', 'sources.json']) {
+    assert.ok(body.includes('references/' + index))
+  }
+})
+
+test('the optional library resolves through the registered runtime directory', { skip: !linked }, async () => {
+  const { skills } = await runPlugin()
+  const library = skills.find(x => x.name === 'all-skills')
+  const root = library.resourceBase.path
+  const sources = JSON.parse(readFileSync(join(root, 'references', 'sources.json')))
+  for (const [group, count] of [['ue5.8', 106], ['ue5.9', 125], ['shared', 4]]) {
+    assert.ok(existsSync(join(root, 'references', group + '.md')))
+    assert.equal(sources[group].flatMap(s => s.topics).length, count)
+  }
+  for (const script of ['review_release', 'audit_registry', 'audit_engine', 'insights_mcp', 'ue_mcp']) {
+    assert.ok(existsSync(join(root, 'scripts', script + '.py')), script)
+  }
+  const mcp = skills.find(x => x.name === 'unreal-mcp')
+  for (const name of ['discovery', 'insights']) {
+    const path = '../all-skills/references/unreal-mcp/' + name + '.md'
+    assert.ok(mcp.content.includes(path) && existsSync(join(mcp.resourceBase.path, path)))
   }
 })
 

@@ -44,13 +44,13 @@ A command-line alternative also works: pass `-ModelContextProtocolStartServer` (
 
 ## 3. The Harness connection
 
-The `dsh-unreal-engine-skills` plugin bundles a `@deepseek-ai/dsh-mcp-client` row named `unreal-mcp` pointing at the editor's default endpoint, `http://127.0.0.1:8000/mcp`. No `.mcp.json` or client-config generation is needed: the editor's `ModelContextProtocol.GenerateClientConfig` console command writes configs for other clients (ClaudeCode, Cursor, VSCode, …), which DeepSeek Harness does not read.
+**Automatic by project** is the default. Link a trusted checkout of the Unreal Engine Skills Library containing `scripts/ue_mcp_router.py`. In the installed plugin directory, run `python -B "<library>/Tools/link_plugin.py" .` and repeat with `--check`. Restart Harness and start each conversation in the intended worktree or a subdirectory. The plugin uses that agent's `session.header.cwd` to locate its project. Each agent runs an independent stdio client with Python 3.11+ (`python` on Windows, `python3` elsewhere).
 
-If you changed the port or path in step 2, open 插件 → **Unreal Engine 技能** in DeepSeek Harness and set the port (and URL path) in the MCP connection form on the bundle page — saving hot-switches the connection, no restart. Alternatively set `UNREAL_MCP_URL=http://127.0.0.1:9999/mcp` before starting the Harness; the environment variable always wins. The client reconnects with exponential backoff, so the editor does not need to be running when the Harness starts. On a Harness build whose Loader does not announce volatile config updates, the saved endpoint takes effect on the next reload or restart.
+Run `mcp__unreal-mcp__ue_status` before accessing editor tools. The router reads the project's startup logs and editor settings and compares the editor's project, instance ID and PID. If the workspace has multiple project files or only an engine marker, supply the intended absolute `project` on every router call. An unrelated workspace has no automatic client. A missing library, missing instance metadata or an ambiguous target cannot activate a saved manual URL. For older editors without instance metadata, choose manual mode explicitly.
 
-Use an integer port from 1 to 65535 and a path starting with `/` (default `/mcp`). Query strings,
-fragments, spaces and backslashes are rejected; percent-encode other non-path characters. Changing
-the endpoint preserves the MCP row's explicit headers, timeout and reconnect settings.
+**Manual endpoint** is available on the plugin's settings page. All agents use the same configured destination. The HTTP default is `http://127.0.0.1:8000/mcp`. Only manual HTTP mode honors `UNREAL_MCP_URL` over the saved port and path. Keep the legacy `unreal-mcp` template group disabled. The plugin reads its existing transport, headers, timeout and reconnect settings when mounting a client. Saving mode, port or path rebinds agents on Harness 0.4. Reload Harness if older hosts do not announce settings changes.
+
+Use an integer port from 1 to 65535 and a path starting with `/` (default `/mcp`). Query strings, fragments, spaces and backslashes are rejected. Percent-encode other non-path characters.
 
 ### Independent Unreal Insights
 
@@ -58,7 +58,7 @@ The optional `unreal-insights` row reads the absolute library root from the inst
 
 ## 4. Optional: install the proxy
 
-Use this option if you want the client session to survive editor shutdown and startup. The editor must still run for live tool calls.
+Select manual mode for this option if you want the client session to survive editor shutdown and startup. The editor must still run for live tool calls.
 
 Check whether your engine includes `Engine/Plugins/Experimental/ModelContextProtocol/Extras/Proxy`. If it is absent, keep the direct HTTP setup.
 
@@ -77,9 +77,15 @@ The proxy stores catalogs in the operating system's user cache directory. Scope 
 
 ## Multiple editors
 
-Assign each project or engine checkout a fixed editor port, for example `8100` and `8101`. Set `ServerPortNumber` per project (step 2) or launch with `-ModelContextProtocolPort=<port>`. A client configured for an occupied port can reach the first editor even if the second editor failed to start its server.
+Each editor must listen on a different free port. Existing editors can keep their ports. When authorized to start a new editor, the shared library can choose a free loopback port for that launch and verify the resulting process. Run:
 
-Each Harness profile has one bundled `unreal-mcp` row. Select the target port on the Plugins page when switching editors. For simultaneous independent sessions, use separate Harness profiles with their own endpoint. When using the optional stdio proxy, point each profile's proxy at its own generated client config. Confirm the responding editor as described in [operations](operations.md#identify-the-editor) before editing assets.
+```sh
+python -B "<library>/scripts/ue_mcp_router.py" --project "<absolute-file.uproject>" --launch "<absolute-UnrealEditor-executable>"
+```
+
+Alternatively set `ServerPortNumber` per project or use `-ModelContextProtocolStartServer -ModelContextProtocolPort=<free-port>` on launch. If the second editor cannot listen, fix the port conflict first. Avoid changing the global manual setting to work around it.
+
+In automatic mode use separate worktree conversations in the same profile. In manual mode use a separate profile for each concurrent destination. [Identify the editor](operations.md#identify-the-editor) before editing assets.
 
 ## Verifying
 
@@ -87,7 +93,7 @@ With the editor running and its MCP server started:
 
 - The Output Log shows MCP server startup messages.
 - With tool search enabled, `list_toolsets` succeeds, the advertised discovery tool returns a schema, and a read-only `call_tool` operation returns the expected project or level. With tool search disabled, use the advertised read-only tool directly.
-- The Harness plugin inventory lists the `unreal-mcp` connection as healthy.
+- In automatic mode `ue_status` reports a verified matching project and `ue_list_tools` returns the editor catalog.
 
 A connected proxy or visible cached tools do not prove that Unreal is reachable. Confirm with a successful read-only Unreal tool call.
 

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Unreal Engine Plugin for DeepSeek Harness",
-    "description": "Control Unreal Editor, read versioned workflows, build toolsets and author engine skills. Set the shared library path for development topics, upgrade checks and standalone Insights."
+    "description": "Connect to a verified Unreal Editor for each project with the shared library, or select a manual endpoint. Find workflows, build toolsets, check engine upgrades and analyze Insights traces."
   }
 }

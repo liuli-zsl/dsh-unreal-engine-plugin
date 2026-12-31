@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DeepSeek Harness 虚幻引擎插件",
-    "description": "通过 MCP 操作 Unreal Editor、查找分版本工作流、开发工具集和引擎技能。配置共享资料库路径后可查开发专题、核对引擎升级和独立分析 Insights 录制。"
+    "description": "关联共享技能库后，各对话自动连接当前工程的 Unreal Editor，也可以手动指定地址。可查工作流、开发工具集、核对引擎升级和分析 Insights 录制。"
   }
 }

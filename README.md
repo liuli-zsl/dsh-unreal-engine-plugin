@@ -3,7 +3,7 @@
 English | [中文](README.zh.md)
 
 Connect DeepSeek Harness to Unreal Editor to read the open level and work with actors, assets and editor toolsets.
-Version **1.3.1** supports UE 5.8 and 5.9. [Set the shared library path](#set-the-shared-library-path) for 235 development topics, upgrade checks and independent Unreal Insights analysis.
+Version **1.4.0** supports UE 5.8 and 5.9. [Set the shared library path](#set-the-shared-library-path) for automatic editor discovery by worktree, 235 development topics, upgrade checks and independent Unreal Insights analysis.
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic's original plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -13,13 +13,13 @@ Version **1.3.1** supports UE 5.8 and 5.9. [Set the shared library path](#set-th
 
 Use DeepSeek Harness `>=0.2.0-rc.2 <0.5.0-0` and an editor build that includes Unreal MCP and the toolsets you need. [Package manifest](package.json) · [Engine versions checked](#status-and-verification-boundary)
 
-The catalog and GitHub use `dsh-unreal-engine-plugin`. Harness still loads the package as `dsh-unreal-engine-skills`. Existing installations keep their package ID and port.
+The catalog and GitHub use `dsh-unreal-engine-plugin`. Harness still loads the package as `dsh-unreal-engine-skills`. Existing installations keep the package ID and saved manual endpoint.
 
 ### From the plugin market
 
 1. Open **Discover** in `dshmarket` and install [dsh-unreal-engine-plugin](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-plugin/) by `liuli-zsl`. If it is missing from your results, [install from GitHub](#from-github). Both routes use the public `main` branch.
 2. Open the target Unreal project. Enable Unreal MCP and All Toolsets (or the individual toolsets you need) and restart the editor if prompted. If the MCP server is stopped, run `ModelContextProtocol.StartServer` in the editor console. [Editor setup](#editor-setup-once-per-project)
-3. In Harness, ask **“Use Unreal MCP to read the name of the current level.”** Compare the returned name with the level open in that editor. [Connection checks](#verify)
+3. [Link the library](#set-the-shared-library-path) and restart Harness. Open a conversation in the project directory. If your editor lacks instance metadata, choose [manual mode](#port-configuration). Ask **“Use Unreal MCP to read the name of the current level.”** Compare the returned name with the level open in that editor. [Connection checks](#verify)
 
 Existing GitHub installs can check for updates in `dshmarket`. For installation or connection problems, contact the maintainer, `liuli-zsl`, through [GitHub Issues](https://github.com/liuli-zsl/dsh-unreal-engine-plugin/issues).
 
@@ -33,7 +33,7 @@ The command above targets `dsh web`. On the official Desktop app, prefer the app
 page and enter the GitHub source there. Command-line management of `desktop` requires the command
 installed by Desktop, an initialized profile, and fully quitting the app first; the npm CLI cannot
 manage that profile. See the [official CLI reference](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md).
-The [bundle patch](cordis.patch.yml) registers this package as `unreal-engine-skills`. Two independent MCP rows provide the editor connection (`unreal-mcp`) and optional trace analysis (`unreal-insights`).
+The [bundle patch](cordis.patch.yml) registers this package as `unreal-engine-skills`. Each agent gets its own `unreal-mcp` connection. The optional trace service `unreal-insights` runs independently.
 
 ### From a local checkout (development)
 
@@ -54,7 +54,7 @@ python -B "<library>/Tools/link_plugin.py" .
 python -B "<library>/Tools/link_plugin.py" . --check
 ```
 
-The tool records the library's absolute root in `skills/all-skills/library.json`. The plugin reads references and scripts directly from that checkout. Git and the distribution package exclude this machine-specific file. A previous installation with directory links still works when the file is absent. If the file exists but is invalid, the plugin leaves the optional library disabled. The four core skills and the editor connection remain available.
+The tool records the library's absolute root in `skills/all-skills/library.json`. The plugin reads references and scripts directly from that checkout. Git and the distribution package exclude this machine-specific file. A previous installation with directory links still works when the file is absent. If the file exists but is invalid, the plugin leaves the optional library disabled. The four core skills and explicit manual mode remain available. Automatic discovery requires `scripts/ue_mcp_router.py`.
 
 Restart Harness after setup. Recheck the path after moving either checkout or replacing a package during an upgrade.
 
@@ -64,7 +64,7 @@ Restart Harness after setup. Recheck the path after moving either checkout or re
 
 ### Connection logs on Harness 0.4
 
-The bundled MCP client sends `server/discover` during automatic negotiation. UE 5.8.4 logs an unknown method before the client falls back successfully. UE 5.9.0 may log `socket_send_failure` about 30 seconds after the client disconnects. With the connection held open for 35 seconds, a second read succeeded.
+In manual HTTP mode the bundled MCP client sends `server/discover` during automatic negotiation. UE 5.8.4 logs an unknown method before the client falls back successfully. UE 5.9.0 may log `socket_send_failure` about 30 seconds after the client disconnects. With the connection held open for 35 seconds, a second read succeeded.
 
 Check the results of `ListSkills` and `GetSkills` alongside the editor logs. These messages can cause a commandlet to exit with code 1. If a read fails, errors continue during an active session or the client keeps reconnecting, check the project, port and MCP status.
 
@@ -74,34 +74,14 @@ The engine supplies the `ModelContextProtocol` plugin and editor toolsets. The b
 
 1. Check that Unreal MCP is enabled and enable All Toolsets (or the individual toolset plugins you need). Restart the editor if prompted.
 2. In Editor Preferences, check **Model Context Protocol → Auto Start Server**. Stock UE 5.8 defaults to off. The UE 5.9.0 base configuration enables it. To start it for this session, run `ModelContextProtocol.StartServer [port]` in the editor console. The [setup guide](skills/unreal-mcp/references/setup.md) lists the `.ini` section for each version.
-3. The default port is `8000`. When running multiple editors, assign a fixed port to each workspace and select the matching endpoint in Harness. See [setup](skills/unreal-mcp/references/setup.md#multiple-editors).
+3. Each active editor needs a free port. The [multiple editors guide](skills/unreal-mcp/references/setup.md#multiple-editors) shows how to start an authorized session on a free port. Automatic discovery can identify an existing listener. It cannot start a second server on an occupied port.
 
 ## Port configuration
 
-- **Plugins page form (recommended).** Port and URL path are volatile config of the
-  `unreal-engine-skills` row. Saving goes through Harness settings (`settings.mutate` →
-  `configEditor.edit`); the host half then synchronizes the `unreal-mcp` row's `url` to
-  `http://127.0.0.1:<port><path>` and the MCP client reconnects, without a restart. The sync runs
-  both for a settings save (the Loader announces committed volatile changes) and after a plugin
-  reload, and writes only when the url actually changes. It preserves current explicit settings
-  (including headers, timeouts and reconnect policy), with bundle defaults for fields that have not
-  been overridden (`failOnStartupError`, 300 s tool timeout, ~1 h backoff reconnect budget). On a
-  Harness build that does not announce volatile updates, a saved endpoint takes effect on the next
-  reload or restart.
-- **Valid input.** Port must be an integer from 1 to 65535. The path must start with `/`, contain
-  no spaces, backslashes, query or fragment, and use percent encoding for characters outside the
-  RFC 3986 path set (for example `/mcp%20endpoint`). Both the form and host schema validate it.
-- **Environment variable.** `UNREAL_MCP_URL=http://127.0.0.1:9999/mcp` set before starting
-  Harness. It is process-wide (restart required) and always takes precedence over the form.
-- **Custom transport guard.** If you change the `unreal-mcp` row to a stdio proxy
-  (`transport: stdio` with `command`/`args`), the port sync leaves that row untouched.
-- **Patch entry caveat.** In a profile patch, an entry with the same `id` *replaces* the row's
-  config instead of merging. A hand-written patch must repeat `serverName` / `transport` / `url`;
-  writing only `url` fails schema validation and the plugin will not activate. Prefer the form or
-  the environment variable.
-- The sync relies on the HMR transaction around `configEditor.edit()`: it escapes the nested
-  transaction check with `hmr.executing.exit()` and runs on the HMR queue
-  (`HMR transactions cannot be nested` is a design constraint, not a defect).
+- **Automatic by project** is the default. Open each Harness conversation inside its own worktree. The plugin uses the session's working directory to find the nearest `.uproject` and starts a separate `scripts/ue_mcp_router.py` over stdio. It reads that project's logs and settings and checks Unreal's instance metadata. Identically named worktrees can share a Harness profile. The old `unreal-mcp` row is a disabled template for manual mode. Leave it disabled.
+- **Check the target.** Run `mcp__unreal-mcp__ue_status` to verify the full project path, URL, process and instance. Use `ue_list_tools` and `ue_call_tool` if the editor tools were unavailable when the session opened. If a workspace has several project files, supply the intended absolute file as `project`. When the workspace has a single project, open a different session to target another worktree.
+- **Manual endpoint.** In **Plugins → Unreal Engine Plugin for DeepSeek Harness**, choose **Manual endpoint** and save. All sessions use the chosen destination. Existing port and path values are preserved. The default is `http://127.0.0.1:8000/mcp`. Set `UNREAL_MCP_URL` before starting Harness to override those values for HTTP in manual mode. Existing custom stdio configurations remain available in manual mode. Saving the settings reconnects live agents on Harness 0.4. Restart Harness after installing or upgrading.
+- **Requirements.** Automatic mode needs a [linked shared library](#set-the-shared-library-path), Python 3.11+, a Harness build with scoped MCP clients and an editor reporting its project, instance and process IDs. Missing or conflicting information stops automatic routing. Use manual mode explicitly for older builds without this metadata. Verify that the selected endpoint belongs to the intended editor before using it.
 
 ## Verify
 
@@ -121,7 +101,7 @@ The UE 5.9 catalog spans multiple builds. Pass `--engine` to count files in a sp
 
 **Offline.** Give Harness the target `.uproject`, engine installation or explicit version. The lookup checks a numeric project association and the installation's `Engine/Build/Build.version` against any version you supply. Unknown versions and conflicting evidence stop selection. With just a version you can read the packaged guidance. With a matching installation you can also read the referenced Python, Markdown and C++ text. Epic's engine text and assets stay in that installation.
 
-**Online.** Select the editor's endpoint on the Harness Plugins page. Harness identifies the responding project and engine, discovers the advertised registry tools, calls `ListSkills` and passes a returned key to `GetSkills` for full instructions, including Blueprint and project-defined skills. Available entries depend on the project's enabled modules. Switching editors or reconnecting requires fresh identification, schemas and keys. [Connection and identity](skills/unreal-mcp/references/operations.md#identify-the-editor)
+**Online.** Open the project in Harness and check `ue_status` in automatic mode. Harness identifies the responding project and engine, discovers the advertised registry tools, calls `ListSkills` and passes a returned key to `GetSkills` for full instructions, including Blueprint and project-defined skills. Available entries depend on the project's enabled modules. Switching editors or reconnecting requires fresh identification, schemas and keys. [Connection and identity](skills/unreal-mcp/references/operations.md#identify-the-editor)
 
 ## Security
 
@@ -133,6 +113,8 @@ review the diff afterwards. The upstream
 full threat model.
 
 ## Status and verification boundary
+
+**1.4.0.** The [routing smoke test](test/router-smoke.mjs) used Harness 0.4.0-rc.2 runtime modules in isolation. Two agent scopes reached two same-named UE 5.9 projects. Each returned its own project path, URL, process and instance IDs and the current level. The test rejected an attempt to use the other session's tool or project path. Simulated servers covered switching to manual mode and back. Desktop form interaction and automatic routing on UE 5.8 remain unverified.
 
 **1.3.1.** The tests cover explicit paths, legacy links, missing or malformed configuration and registration of the four core skills without the library. The [Desktop smoke test](test/harness-smoke.mjs) checks that the skill resource directory and the Insights process agree on the library root.
 
@@ -147,9 +129,9 @@ In isolated projects, the MCP client bundled with Harness 0.2.2-rc.5 read Bluepr
 | Path | Purpose |
 | --- | --- |
 | [`package.json`](package.json) | Package manifest: `dsh.bundle.patch`, `dsh.client` (browser half and its `inject` modules), `exports["./client"]`, and the `engines.dsh` compatibility range. |
-| [`cordis.patch.yml`](cordis.patch.yml) | Bundle, editor HTTP client and optional standalone Insights stdio client. |
-| [`lib/index.js`](lib/index.js) | Host half: skill registration from `skills/`, Unreal project detection and system-prompt context injection, the volatile `Config` (`port`, `path`) and the url sync. |
-| [`lib/client.js`](lib/client.js) | Browser half: a hand-written `__ModuleLoader__.load` bundle (no build step) rendering the port form on the bundle page and the "Configure" entry on the `unreal-mcp` row. |
+| [`cordis.patch.yml`](cordis.patch.yml) | Bundle, inactive manual configuration template and optional standalone Insights stdio client. |
+| [`lib/index.js`](lib/index.js) | Host half: skill registration from `skills/`, Unreal project detection and system-prompt context injection, volatile connection settings and one editor client per agent. |
+| [`lib/client.js`](lib/client.js) | Browser half: a hand-written `__ModuleLoader__.load` bundle (no build step) rendering the mode and manual endpoint form on the bundle page and the "Configure" entry on the `unreal-mcp` row. |
 | [`skills/`](skills/) | Five skill entries, including the shared library entry, MCP connection guides, versioned catalogs and the offline reader. |
 | `locale/` | Localization dictionaries. |
 | [`Docs/publishing.md`](Docs/publishing.md) | Release, npm and plugin-market submission steps. |
@@ -161,7 +143,7 @@ In isolated projects, the MCP client bundled with Harness 0.2.2-rc.5 read Bluepr
   — the upstream Claude Code plugin (MIT). This repository is a port of it.
 - [PeterTXPan/dsh-unreal-mcp](https://github.com/PeterTXPan/dsh-unreal-mcp) — another unofficial
   DeepSeek Harness bundle for the Unreal MCP server, independently maintained. This project
-  supports port changes from the plugin page, shared references and standalone Insights.
+  supports per-project routing, manual endpoints, shared references and standalone Insights.
 
 ## Development
 
@@ -174,6 +156,8 @@ runner and do not compile code. The CI workflow runs the same checks on Node 22 
 result must be checked after pushing.
 
 For a local Desktop installation, run `test/harness-smoke.mjs` using Desktop's Electron executable in Node mode (`ELECTRON_RUN_AS_NODE=1`). Pass the Desktop `resources` directory and the profile directory as two arguments. It requires a profile linked to this checkout, a configured library path and a compatible Insights installation. It runs no model turns, opens no editor and writes no profile settings.
+
+With the same runtime, pass only the `resources` directory to `test/router-smoke.mjs` for two temporary simulated editors. To verify authorized live editors, also pass two JSON manifests from the shared router’s `--launch` mode. This performs read-only status and current-level queries.
 
 ## License
 

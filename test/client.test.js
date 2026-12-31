@@ -56,3 +56,24 @@ test('the path field has a bilingual validation error message', () => {
   assert.ok(dictionaries.en.invalidPath)
   assert.ok(dictionaries.zh.invalidPath)
 })
+
+test('connection mode defaults to auto and only manual mode unlocks the saved endpoint', () => {
+  const { fields, component, dictionaries } = loadClient()
+  const mode = fields.find(field => field.field === 'mode')
+  assert.equal(mode.parse('manual').value, 'manual')
+  assert.equal(mode.parse('foo'), undefined)
+  const edits = []
+  const controls = text => component({
+    t: key => key, edit: (...args) => edits.push(args),
+    useUnrealCard: () => ({ writable: true, mode: { text }, port: {}, path: {} }),
+  }).props.children
+  const [label, port, path] = controls('')
+  const select = label.props.children.find(child => child.type === 'select')
+  assert.equal(select.props.value, 'auto')
+  assert.equal(port.props.disabled, true)
+  assert.equal(path.props.disabled, true)
+  select.props.onChange({ target: { value: 'manual' } })
+  assert.deepEqual(edits, [['mode', 'manual']])
+  assert.equal(controls('manual')[1].props.disabled, false)
+  for (const lang of ['en', 'zh']) assert.ok(dictionaries[lang].manual && dictionaries[lang].auto)
+})

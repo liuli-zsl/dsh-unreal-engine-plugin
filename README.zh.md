@@ -3,7 +3,7 @@
 [English](README.md) | 中文
 
 用 DeepSeek Harness 连接 Unreal Editor，读取当前关卡，或通过编辑器工具集操作 Actor 和资产。
-插件当前版本为 **1.3.1**，支持 UE 5.8 和 5.9。[配置共享资料库路径](#配置共享资料库路径)后可查 235 个开发专题、复查引擎升级和独立分析 Unreal Insights 录制。
+插件当前版本为 **1.4.0**，支持 UE 5.8 和 5.9。[配置共享资料库路径](#配置共享资料库路径)后可按工作树自动识别编辑器、查 235 个开发专题、复查引擎升级和独立分析 Unreal Insights 录制。
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Epic 上游插件](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
 
@@ -13,13 +13,13 @@
 
 需要 DeepSeek Harness `>=0.2.0-rc.2 <0.5.0-0`，以及包含 Unreal MCP 和所需工具集的编辑器。[包清单](package.json) · [已核对的引擎版本](#平台与验证边界)
 
-市场条目和 GitHub 仓库都叫 `dsh-unreal-engine-plugin`。Harness 加载的包名仍是 `dsh-unreal-engine-skills`。已有安装无需改包名或端口。
+市场条目和 GitHub 仓库都叫 `dsh-unreal-engine-plugin`。Harness 加载的包名仍是 `dsh-unreal-engine-skills`。已有安装保留原包名与手动地址。
 
 ### 从插件市场安装
 
 1. 在 `dshmarket` 的「发现」中搜索 [dsh-unreal-engine-plugin](https://awesome-dsh-plugin.com/p/liuli-zsl/dsh-unreal-engine-plugin/)，安装作者为 `liuli-zsl` 的条目。如果搜不到，可以[从 GitHub 安装](#从-github-安装)。两种方式都使用公开的 `main` 分支。
 2. 打开目标 Unreal 工程，启用 Unreal MCP 和 All Toolsets（或所需的独立工具集），按提示重启编辑器。如果 MCP 服务尚未启动，在编辑器控制台运行 `ModelContextProtocol.StartServer`。[编辑器侧配置](#编辑器侧配置每个工程一次)
-3. 在 Harness 中输入 **“用 Unreal MCP 读取当前打开的关卡名。”** 将返回的名称与目标编辑器中打开的关卡核对。[连接验证](#验证)
+3. [关联共享资料库](#配置共享资料库路径)并重启 Harness。从目标工程目录打开对话。若编辑器不提供实例信息，先选择[手动模式](#端口配置)。输入 **“用 Unreal MCP 读取当前打开的关卡名。”** 将返回的名称与目标编辑器中打开的关卡核对。[连接验证](#验证)
 
 通过 GitHub 来源安装的用户可在 `dshmarket` 检查更新。遇到安装或连接问题，可在仓库向维护者 `liuli-zsl` 反馈。[GitHub Issues](https://github.com/liuli-zsl/dsh-unreal-engine-plugin/issues)
 
@@ -31,7 +31,7 @@ dsh plugin --profile web add github:liuli-zsl/dsh-unreal-engine-plugin
 
 以上命令用于 `dsh web`。官方桌面端优先从应用内的**插件**页填写 GitHub 来源安装。
 命令行管理 `desktop` 需要使用 Desktop 安装的命令，先初始化 profile 并完全退出应用；npm 安装的 CLI
-不能管理该 profile。参见[官方 CLI 说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)。[插件补丁](cordis.patch.yml)注册 `unreal-engine-skills` 和两个独立的 MCP 客户端，`unreal-mcp` 连接编辑器，`unreal-insights` 按需分析录制。
+不能管理该 profile。参见[官方 CLI 说明](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)。[插件补丁](cordis.patch.yml)注册 `unreal-engine-skills`。每个会话有自己的 `unreal-mcp` 连接，`unreal-insights` 独立分析录制。
 
 ### 从本地目录安装（开发）
 
@@ -52,7 +52,7 @@ python -B "<library>/Tools/link_plugin.py" .
 python -B "<library>/Tools/link_plugin.py" . --check
 ```
 
-工具将资料库根目录的绝对路径写入 `skills/all-skills/library.json`。插件直接读取该目录中的资料和脚本。这个本机配置文件已排除在 Git 和分发包之外。没有该文件时仍兼容旧版目录联接。如果文件存在但指向无效位置，插件会停用可选资料库，原有四个技能和编辑器连接仍可用。
+工具将资料库根目录的绝对路径写入 `skills/all-skills/library.json`。插件直接读取该目录中的资料和脚本。这个本机配置文件已排除在 Git 和分发包之外。没有该文件时仍兼容旧版目录联接。如果文件存在但指向无效位置，插件会停用可选资料库，原有四个技能和手动模式仍可用。自动发现需要库中的 `scripts/ue_mcp_router.py`。
 
 配置完成后重启 Harness。移动任一仓库或升级时替换了安装目录，请重新核对路径。
 
@@ -60,7 +60,7 @@ python -B "<library>/Tools/link_plugin.py" . --check
 - **已有录制。** 让 Harness 先列出 Insights 工具集，再提供已有的 `.utrace` 文件。独立 stdio 客户端通过 Windows 上的 `python` 或其他平台的 `python3` 运行资料库内的 `scripts/insights_mcp.py`。本机需要带 `UnrealInsightsMCP` 的兼容安装。可在启动 Harness 前设置 `UE_ENGINE_ROOT` 指定安装位置。编辑器可以关闭。若只出现 `insights_status`，请先看诊断。若没有该服务，请核对资料库路径和宿主 PATH 中的解释器。
 - **引擎升级。** 让 [unreal-mcp](skills/unreal-mcp/SKILL.md) 核对发布说明、安装文件和已确认的运行中注册表。对应脚本为 `review_release.py`、`audit_engine.py` 和 `audit_registry.py`。发布说明也可用已保存的 HTML 核对。
 
-### Harness 0.4 的连接日志
+### Harness 0.4 的手动 HTTP 连接日志
 
 用内置 MCP 客户端连接 UE 5.8.4 时，自动协商先发送 `server/discover`。该版本会记录一次未知方法，随后客户端可以回退并正常调用。UE 5.9.0 在客户端退出约 30 秒后可能记录一次 `socket_send_failure`。测试中保持连接 35 秒后仍可继续读取。
 
@@ -72,27 +72,14 @@ python -B "<library>/Tools/link_plugin.py" . --check
 
 1. 确认已启用 Unreal MCP，再启用 All Toolsets 或工程所需的独立工具集插件。编辑器提示重启时按提示操作。
 2. 在编辑器偏好设置的 **Model Context Protocol → Auto Start Server** 中检查自动启动状态。UE 5.8 默认为关，UE 5.9.0 的引擎基础配置默认开启。也可在编辑器控制台运行 `ModelContextProtocol.StartServer [port]` 启动当前会话。两个版本各自的 `.ini` 节名见[接入说明](skills/unreal-mcp/references/setup.md)。
-3. 默认端口为 `8000`。同时运行多个编辑器时，给每个工作区分配固定端口，再在 Harness 中选择相应端点。见[多编辑器配置](skills/unreal-mcp/references/setup.md#multiple-editors)。
+3. 每个运行中的编辑器都需要一个空闲端口。可按[多编辑器配置](skills/unreal-mcp/references/setup.md#multiple-editors)为获准新开的实例选择空闲端口。自动发现只能识别已启动的监听服务，两个实例抢占同一端口时，先解决监听冲突。
 
 ## 端口配置
 
-- **插件页表单（推荐）。** 端口与 URL 路径是 `unreal-engine-skills` 行的 volatile 配置。保存走 Harness
-  设置传输（`settings.mutate` → `configEditor.edit`），host 半随即把 `unreal-mcp` 行的 `url` 同步为
-  `http://127.0.0.1:<port><path>`，MCP 客户端重连，无需重启。同步会在保存设置（Loader 通告 volatile
-  更新）和插件重载后运行，只在 url 实际不同时写入；保留当前显式配置（包括请求头、超时与重连策略），
-  未覆盖的字段继承 bundle 默认值（`failOnStartupError`、300 秒工具超时、约 1 小时退避重连预算）。
-  如果 Harness 版本不提供 volatile 更新通告，保存的端点会在下次重载或重启时生效。
-- **输入范围。** 端口须为 1–65535 的整数；路径须以 `/` 开头，不含空格、反斜杠、查询参数或片段。
-  RFC 3986 路径字符集以外的字符须使用百分号编码，例如 `/mcp%20endpoint`。表单与 host schema 均校验。
-- **环境变量。** 启动 Harness 前设置 `UNREAL_MCP_URL=http://127.0.0.1:9999/mcp`。它是进程级变量
-  （改完需重启），且优先级永远高于表单。
-- **自定义 transport 保护。** 如果 `unreal-mcp` 行被改成 stdio 代理（`transport: stdio` 加
-  `command`/`args`），端口同步不会触碰该行。
-- **补丁条目的坑。** profile 补丁里同 `id` 的条目会**整体替换**行的配置而不是合并；手写补丁必须写全
-  `serverName` / `transport` / `url`，只写 `url` 会导致 schema 校验失败、插件无法激活。优先用表单或
-  环境变量。
-- 同步实现依赖 `configEditor.edit()` 所在的 HMR 事务：它经 `hmr.executing.exit()` 逃逸嵌套事务检查，
-  由 HMR 队列串行执行（`HMR transactions cannot be nested` 是设计约束，不是缺陷）。
+- **按工程自动发现**是默认模式。每个 Harness 对话从自己的工作树打开，插件从该会话的工作目录向上查找 `.uproject`，为每个会话通过 stdio 独立运行 `scripts/ue_mcp_router.py`。脚本读取该工程的日志和设置，再核对 Unreal 返回的实例信息。同名工作树可以共用一个 Harness profile。旧的 `unreal-mcp` 行作为手动配置模板保留，请保持模板组停用。
+- **核对目标。** 先运行 `mcp__unreal-mcp__ue_status` 核对工程完整路径、URL、进程和实例。对话打开时若未列出编辑器工具，可用 `ue_list_tools` 和 `ue_call_tool`。同一目录有多个工程时，给 `project` 传入目标文件的绝对路径。已有唯一工程时，换工作树需要另开对应目录的对话。
+- **手动指定地址。** 打开「插件 → DeepSeek Harness 虚幻引擎插件」，选择「手动指定地址」并保存。所有会话将使用同一目标。旧端口和路径仍保留，默认地址为 `http://127.0.0.1:8000/mcp`。手动 HTTP 模式优先使用启动 Harness 前设置的 `UNREAL_MCP_URL`。已有自定义 stdio 配置也可通过手动模式使用。Harness 0.4 保存设置后会重新连接当前会话。安装或升级插件后请重启 Harness。
+- **运行条件。** 自动模式需要[关联共享资料库](#配置共享资料库路径)、Python 3.11+、支持按会话挂载 MCP 的 Harness，以及能提供工程、进程和实例信息的编辑器。证据缺失或冲突时自动模式停止连接。旧引擎若不提供实例信息，可明确切换手动模式，操作前核对连接的工程。
 
 ## 验证
 
@@ -112,7 +99,7 @@ python -B "<library>/Tools/link_plugin.py" . --check
 
 **离线使用。** 告诉 Harness 目标 `.uproject`、引擎安装目录或明确的版本。查询入口会核对工程的数字版本关联、安装中的 `Engine/Build/Build.version` 和你指定的版本。版本未知或互相冲突时会停止。只给版本即可读随包指引，提供匹配安装后还可读取其中的 Python、Markdown 和 C++ 文本。Epic 引擎正文和资产保留在用户安装中。
 
-**连接编辑器。** 在 Harness 插件页选中目标编辑器的端点。Harness 先核对响应的工程与引擎，再发现当前注册表的工具，通过 `ListSkills` 列出真实键，用返回的键调用 `GetSkills` 读取完整正文，包括蓝图和工程自定义技能。可用条目取决于工程启用的模块。切换编辑器或重新连接后，重新核对身份、工具参数和技能键。[连接与编辑器识别](skills/unreal-mcp/references/operations.md#identify-the-editor)
+**连接编辑器。** 从目标工程打开对话，自动模式先检查 `ue_status`。Harness 先核对响应的工程与引擎，再发现当前注册表的工具，通过 `ListSkills` 列出真实键，用返回的键调用 `GetSkills` 读取完整正文，包括蓝图和工程自定义技能。可用条目取决于工程启用的模块。切换编辑器或重新连接后，重新核对身份、工具参数和技能键。[连接与编辑器识别](skills/unreal-mcp/references/operations.md#identify-the-editor)
 
 ## 安全
 
@@ -123,6 +110,8 @@ python -B "<library>/Tools/link_plugin.py" . --check
 威胁模型。
 
 ## 平台与验证边界
+
+**1.4.0。** [路由验证](test/router-smoke.mjs)在隔离环境中使用 Harness 0.4.0-rc.2 运行库。两个会话分别连到两个同名 UE 5.9 工程，核对了各自的工程路径、URL、进程、实例和当前关卡。跨会话使用对方工具或工程路径均被拒绝。手动模式切换和切回自动已用模拟服务器验证。未验证桌面表单点击流程及 UE 5.8 自动路由。
 
 **1.3.1。** 测试覆盖显式路径、旧联接、缺失或无效配置及无库时的四技能注册。[桌面端隔离验证](test/harness-smoke.mjs)核对技能的资源目录和 Insights 进程是否使用同一个资料库根目录。
 
@@ -137,9 +126,9 @@ python -B "<library>/Tools/link_plugin.py" . --check
 | 位置 | 作用 |
 | --- | --- |
 | [`package.json`](package.json) | 包清单：`dsh.bundle.patch`、`dsh.client`（浏览器半侧及其 `inject` 模块）、`exports["./client"]`、`engines.dsh` 兼容范围。 |
-| [`cordis.patch.yml`](cordis.patch.yml) | 注册插件、编辑器 HTTP 客户端和可选的独立 Insights stdio 客户端。 |
-| [`lib/index.js`](lib/index.js) | host 半：注册 `skills/` 下的技能、UE 工程检测与系统提示词上下文注入、volatile `Config`（`port` / `path`）、url 同步。 |
-| [`lib/client.js`](lib/client.js) | 浏览器半：手写的 `__ModuleLoader__.load` bundle（无构建步骤），渲染 bundle 页端口表单与 `unreal-mcp` 行的“配置”入口。 |
+| [`cordis.patch.yml`](cordis.patch.yml) | 注册插件、停用的手动连接模板和可选的独立 Insights stdio 客户端。 |
+| [`lib/index.js`](lib/index.js) | host 半：注册 `skills/` 下的技能、UE 工程检测与系统提示词上下文注入、会话级编辑器连接、模式和手动地址设置。 |
+| [`lib/client.js`](lib/client.js) | 浏览器半：手写的 `__ModuleLoader__.load` bundle（无构建步骤），渲染 bundle 页连接模式和手动地址表单与 `unreal-mcp` 行的“配置”入口。 |
 | [`skills/`](skills/) | 五个技能入口（含共享资料库）、MCP 连接说明、分版本工作流清单与离线读取器。 |
 | `locale/` | 插件本地化字典。 |
 | [`Docs/publishing.md`](Docs/publishing.md) | 发布、npm 与插件市场上架步骤。 |
@@ -150,7 +139,7 @@ python -B "<library>/Tools/link_plugin.py" . --check
 - [EpicGames/unreal-engine-skills-for-claude-code-plugin](https://github.com/EpicGames/unreal-engine-skills-for-claude-code-plugin)
   —— 上游 Claude Code 插件（MIT），本仓库是它的移植版。
 - [PeterTXPan/dsh-unreal-mcp](https://github.com/PeterTXPan/dsh-unreal-mcp) —— 另一个独立维护的
-  DeepSeek Harness Unreal MCP bundle。本插件提供插件页端口表单、连接热切换、共享专题和独立 Insights。
+  DeepSeek Harness Unreal MCP bundle。本插件支持按工程自动连接、手动指定地址、共享专题和独立 Insights。
 
 ## 开发
 
@@ -162,6 +151,8 @@ python -B "<library>/Tools/link_plugin.py" . --check
 不会触发编译。CI 定义为在 Node 22、24 上运行相同检查；推送后仍需确认远端 CI 的实际结果。
 
 在 Desktop 本机验证时，以 Node 模式（`ELECTRON_RUN_AS_NODE=1`）用 Desktop 的 Electron 可执行程序运行 `test/harness-smoke.mjs`，依次传入 Desktop 的 `resources` 目录和 profile 目录。需要 profile 链接到本仓库、资料库路径有效且已安装兼容的 Insights 程序。该脚本不调用模型、不打开编辑器、不写入 profile 设置。
+
+在同一运行环境下，给 `test/router-smoke.mjs` 只传 `resources` 目录可验证两个临时模拟编辑器。若获准验证真实编辑器，可追加两份由共享路由器 `--launch` 输出的 JSON 文件，脚本只读取连接状态和当前关卡。
 
 ## 许可
 

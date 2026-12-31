@@ -15,11 +15,15 @@ For the shared references and scripts in this section, read `../all-skills/libra
 
 ## Live editor
 
-You are wired into a live Unreal Editor through the `unreal-mcp` MCP server. The server exposes hundreds of tools across 30+ toolsets (actors, blueprints, materials, Niagara, Sequencer, Control Rigs, GAS, automation tests, Live Coding, and more) registered through Unreal's `ToolsetRegistry`. Use it to inspect and mutate live editor state instead of telling the user to do it manually.
+Use the `unreal-mcp` MCP server to reach the intended Unreal Editor. The server exposes hundreds of tools across 30+ toolsets (actors, blueprints, materials, Niagara, Sequencer, Control Rigs, GAS, automation tests, Live Coding, and more) registered through Unreal's `ToolsetRegistry`. Use it to inspect and mutate live editor state instead of telling the user to do it manually.
 
 You don't need to memorize tool names. The flow below has you discover them on demand.
 
-In DeepSeek Harness the connection is configured by the `dsh-unreal-engine-skills` plugin (default `http://127.0.0.1:8000/mcp`), and every server tool appears with the `mcp__unreal-mcp__` prefix. The connection can appear as a proxy when the engine's optional proxy is installed; see `references/setup.md` for installation.
+Harness creates a separate `mcp__unreal-mcp__` client for each agent. In the default automatic mode, call `ue_status` first. Compare the full project file or directory to the current worktree, then check the URL, instance ID, process ID and editor version when available. For a single project, omit `project`. If the session root contains multiple descriptors, pass the intended absolute project file to each router call. Use `instance_id` to disambiguate multiple verified instances of the same project. On any mismatch, stop editor operations. Never try a different session, a remembered port, a Canvas URL or a global fallback.
+
+If native tools were missing when the session started, use `ue_list_tools` to list them, or supply `name` for one exact schema. Invoke `ue_call_tool` with that native `name` and its `arguments`. For example, a grouped call targets `name: "call_tool"` with `toolset_name`, `tool_name` and the inner `arguments` under the outer `arguments`. If a call fails, recheck `ue_status` and inspect state before considering another write.
+
+In explicitly selected manual mode, verify the configured endpoint through a read-only project check before editing. This mode can use a custom stdio proxy. Follow [setup](references/setup.md) for either connection mode.
 
 ## Discover and call a tool
 
@@ -33,7 +37,7 @@ Inspect the tools advertised by the current Harness connection. The names below 
 
 Then invoke `call_tool` with the exact registered `toolset_name`, the short `tool_name` and an `arguments` object matching the schema. For example, if listed, call `ToolsetRegistry.AgentSkillToolset` / `ListSkills` with `{}`. Omit the toolset name only for top-level tools. Recursive dispatch of `call_tool` is rejected. If the server exposes domain tools directly (tool search disabled), use their advertised handles and input schemas.
 
-Missing tools do not prove that the editor is stopped. Check the `unreal-mcp` connection in the Harness plugin inventory and follow `references/operations.md`. A proxy can stay connected while Unreal is unavailable, and a client can keep a stale catalog after recovery. `unreal_mcp_status` reports the proxy's session state, not current reachability. Verify recovery with a read-only Unreal tool call. For first-time configuration, follow `references/setup.md`.
+Missing tools do not prove that the editor is stopped. Check the session workspace and follow `references/operations.md`. A proxy can stay connected while Unreal is unavailable, and a client can keep a stale catalog after recovery. `unreal_mcp_status` reports the proxy's session state, not current reachability. Verify recovery with a read-only Unreal tool call. For first-time configuration, follow `references/setup.md`.
 
 ## Editor Python
 

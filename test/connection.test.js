@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import fs, { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,48 +24,97 @@ const defaults = {
 const validPaths = ['/', '/mcp', '/custom/mcp/', '/mcp-v2_1', '/%E4%B8%AD', '/mcp%20endpoint', '//still-a-path']
 const invalidPaths = ['', 'mcp', '@example.com/mcp', 'http://example.com/mcp', '/mcp?key=value', '/mcp#fragment', '/mcp\\other', '/mcp endpoint', '/mcp\n', '/mcp\r', '/mcp\0', '/%ZZ', '/%']
 
-async function runPlugin({ raw = {}, config: preparedConfig, current = structuredClone(defaults), env, noEditor = false, noHmr = false, rejectEdit = false, currentAtEdit } = {}) {
-  const writes = [], warnings = [], skills = [], contexts = []
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+async function runPlugin({ raw = {}, config: prepared, current = structuredClone(defaults), env, workspaces = [undefined], fail = false } = {}) {
+  const warnings = [], skills = [], contexts = [], connections = []
   const handlers = new Map()
-  const transaction = new AsyncLocalStorage()
-  const entry = { options: { id: 'unreal-mcp', name: '@deepseek-ai/dsh-mcp-client' }, fiber: { config: current } }
+  let guard
+  const tree = {
+    store: {
+      'unreal-manual-template': { options: { config: [{ id: 'unreal-mcp', name: '@deepseek-ai/dsh-mcp-client', config: current }] } },
+    },
+    import: async name => {
+      assert.equal(name, '@deepseek-ai/dsh-mcp-client')
+      return { McpClientHost: class {} }
+    },
+  }
+  const agents = workspaces.map(cwd => ({
+    session: { header: { cwd } },
+    ctx: {
+      plugin() { throw new Error('expected a scoped client') },
+      isolate(name) {
+        assert.equal(name, 'mcpClientHost')
+        const handle = { disposed: false }
+        return {
+          plugin: () => ({ await: async () => {}, dispose: async () => { handle.disposed = true } }),
+          get: () => ({
+            validate: value => value,
+            mount(settings) {
+              connections.push(Object.assign(handle, { settings }))
+              if (fail) throw new Error('fixture mount failure')
+              return { ready: Promise.resolve({ registers: definition => definition === handle }) }
+            },
+          }),
+        }
+      },
+    },
+  }))
   const services = {
     skills: { register: (skill) => { skills.push(skill); return () => {} } },
     systemPrompt: { context: (context) => { contexts.push(context); return () => {} } },
-    ...(!noEditor && { configEditor: {
-      configuration: () => [{ entry }],
-      edit: async (_entry, change) => {
-        assert.equal(transaction.getStore(), undefined, 'config writes must leave the apply transaction')
-        if (rejectEdit) throw new Error('fixture edit failure')
-        writes.push(change(currentAtEdit ?? current, structuredClone(defaults)))
-      },
-    } }),
-    ...(!noHmr && { hmr: { executing: transaction } }),
+    agents: { list: () => agents },
   }
   const ctx = {
-    get: (name) => services[name], effect: (fn) => fn(), inject: () => {},
+    fiber: { entry: { parent: { tree } } },
+    tools: { guard: fn => { guard = fn } },
+    get: (name) => services[name], effect: fn => fn(),
+    inject: ([name], fn) => { if (name === 'tools') fn(ctx) },
     on: (event, handler) => { handlers.set(event, handler); return () => {} },
     logger: { warn: (message) => warnings.push(message) },
   }
   const result = await Config['~standard'].validate(raw)
   assert.equal(result.issues, undefined, 'fixture config must validate')
-  const activeConfig = preparedConfig ?? result.value
   const previous = process.env.UNREAL_MCP_URL
   try {
     if (env === undefined) delete process.env.UNREAL_MCP_URL
     else process.env.UNREAL_MCP_URL = env
-    if (noHmr) apply(ctx, activeConfig)
-    else transaction.run('apply', () => apply(ctx, activeConfig))
-    await new Promise((resolve) => setImmediate(resolve))
+    apply(ctx, prepared ?? result.value)
+    await settle()
   } finally {
     if (previous === undefined) delete process.env.UNREAL_MCP_URL
     else process.env.UNREAL_MCP_URL = previous
   }
-  return { writes, warnings, skills, contexts, handlers }
+  return { connections, agents, warnings, skills, contexts, handlers, guard }
+}
+
+function createWorktrees(t) {
+  const parent = mkdtempSync(join(tmpdir(), 'dsh-mcp-'))
+  t.after(() => rmSync(parent, { recursive: true, force: true }))
+  return ['A', 'B'].map(name => {
+    const root = join(parent, '工程 ' + name)
+    mkdirSync(join(root, 'Source'), { recursive: true })
+    writeFileSync(join(root, 'Twin.uproject'), '{}')
+    return root
+  })
+}
+
+function mockLibrary(t) {
+  const { config, library } = libraryFixture(t)
+  const router = join(library, 'scripts', 'ue_mcp_router.py')
+  writeFileSync(router, '')
+  writeFileSync(config, JSON.stringify({ root: library }))
+  for (const method of ['lstatSync', 'readFileSync']) {
+    const original = fs[method]
+    t.mock.method(fs, method, (file, ...rest) => original(file === fileURLToPath(configFile) ? config : file, ...rest))
+  }
+  return router
 }
 
 test('Config defaults remain volatile and accept integer port boundaries', async () => {
   const result = await Config['~standard'].validate({})
+  assert.equal(result.value.mode.get(), 'auto')
+  for (const mode of ['Manual', 'manual\n', '', 0, true]) assert.ok((await Config['~standard'].validate({ mode })).issues)
   assert.equal(result.value.port.get(), 8000)
   assert.equal(result.value.path.get(), '/mcp')
   for (const port of [1, 80, 8000, 65535]) {
@@ -85,42 +133,83 @@ test('Config accepts endpoint paths and rejects URLs, queries, fragments and mal
   for (const path of invalidPaths) assert.ok((await Config['~standard'].validate({ path })).issues, JSON.stringify(path))
 })
 
-test('changing the endpoint preserves current headers, timeout and reconnect overrides', async () => {
+test('manual mode preserves custom headers, timeout, reconnect options and environment overrides', async () => {
   const current = { ...structuredClone(defaults), headers: { 'X-Review': 'placeholder' }, toolCallTimeoutMs: 600000, reconnect: { enabled: false } }
   const before = structuredClone(current)
-  const result = await runPlugin({ raw: { port: 9999, path: '/custom' }, current })
-  assert.deepEqual(result.writes, [{ ...before, url: 'http://127.0.0.1:9999/custom' }])
-  assert.deepEqual(current, before, 'the config edit must not mutate the source object')
+  const raw = { mode: 'manual', port: 9999, path: '/custom' }
+  const first = await runPlugin({ raw, current })
+  assert.deepEqual(first.connections[0].settings, { ...before, url: 'http://127.0.0.1:9999/custom' })
+  const env = 'https://example.com/explicit'
+  const second = await runPlugin({ raw, current, env })
+  assert.deepEqual(second.connections[0].settings, { ...before, url: env })
+  assert.deepEqual(current, before)
 })
 
-test('the edit uses the latest config rather than the pre-write snapshot', async () => {
-  const currentAtEdit = { ...structuredClone(defaults), toolCallTimeoutMs: 900000 }
-  const result = await runPlugin({ raw: { port: 9999 }, currentAtEdit })
-  assert.equal(result.writes[0].toolCallTimeoutMs, 900000)
+test('manual mode keeps a custom transport intact', async () => {
+  const current = { serverName: 'unreal-mcp', transport: 'stdio', command: 'proxy' }
+  const { connections } = await runPlugin({ raw: { mode: 'manual', port: 9999 }, current, env: 'https://example.com' })
+  assert.deepEqual(connections[0].settings, current)
 })
 
-test('partial current config retains inherited connection defaults', async () => {
-  const result = await runPlugin({ raw: { port: 9999 }, current: { transport: 'streamable-http', url: defaults.url } })
-  assert.deepEqual(result.writes, [{ ...defaults, url: 'http://127.0.0.1:9999/mcp' }])
-})
-
-test('unchanged URL does not write; custom transports are left alone', async () => {
-  assert.deepEqual((await runPlugin()).writes, [])
-  for (const transport of ['stdio', 'sse']) {
-    assert.deepEqual((await runPlugin({ raw: { port: 9999 }, current: { transport, command: 'proxy' } })).writes, [])
+test('auto creates a separate scoped client per worktree and rejects cross-session calls', async t => {
+  const router = mockLibrary(t)
+  const roots = createWorktrees(t)
+  const workspaces = roots.map(root => join(root, 'Source'))
+  const { agents, connections, guard, handlers, contexts } = await runPlugin({
+    raw: { port: 9999 }, env: 'http://127.0.0.1:9999/mcp', workspaces,
+  })
+  assert.equal(connections.length, 2)
+  for (const [id, { settings }] of connections.entries()) {
+    const project = join(roots[id], 'Twin.uproject')
+    assert.equal(settings.transport, 'stdio')
+    assert.deepEqual(settings.args, ['-B', router, '--project', project])
+    assert.equal(settings.cwd, workspaces[id])
+    assert.equal(settings.url, undefined)
+    const agent = agents[id]
+    const exec = { name: 'mcp__unreal-mcp__ue_status', agent, definition: connections[id] }
+    assert.equal(guard(exec), undefined)
+    assert.equal(guard({ ...exec, arguments: { project } }), undefined)
+    assert.match(guard({ ...exec, arguments: { project: roots[1 - id] } }), /different Unreal project/)
+    assert.match(guard({ ...exec, definition: connections[1 - id] }), /does not belong/)
+    assert.match(contexts[0].text({ agent }), /ue_status/)
   }
+  await handlers.get('agent/created')({ agent: agents[0] })
+  assert.equal(connections.length, 2)
+  await handlers.get('agent/disposed')({ agent: agents[1] })
+  assert.equal(connections[1].disposed, true)
+  assert.equal(connections[0].disposed, false)
+  assert.equal(guard({ name: 'mcp__unreal-insights__trace_open' }), undefined)
+  assert.match(guard({ name: 'mcp__unreal-mcp__ue_status', agent: agents[1] }), /No Unreal MCP/)
 })
 
-test('UNREAL_MCP_URL overrides the form while preserving other settings', async () => {
-  const result = await runPlugin({ raw: { port: 9999 }, env: 'https://example.com/custom', current: { ...defaults, toolCallTimeoutMs: 600000 } })
-  assert.equal(result.writes[0].url, 'https://example.com/custom')
-  assert.equal(result.writes[0].toolCallTimeoutMs, 600000)
+test('ambiguous projects require a path and unrelated workspaces do not mount a client', async t => {
+  const router = mockLibrary(t)
+  const [root, other] = createWorktrees(t)
+  writeFileSync(join(root, 'Second.uproject'), '{}')
+  const { connections, guard, agents } = await runPlugin({ workspaces: [undefined, 'relative', tmpdir(), root] })
+  assert.equal(connections.length, 1)
+  assert.deepEqual(connections[0].settings.args, ['-B', router, '--require-project'])
+  assert.match(guard({ name: 'mcp__unreal-mcp__ue_status' }), /No Unreal MCP/)
+  const exec = { name: 'mcp__unreal-mcp__ue_status', agent: agents.at(-1), definition: connections[0] }
+  assert.equal(guard({ ...exec, arguments: { project: join(root, 'Second.uproject') } }), undefined)
+  assert.match(guard({ ...exec, arguments: { project: join(other, 'Twin.uproject') } }), /different Unreal project/)
+})
+
+test('auto failures close the client and never try a global endpoint', async t => {
+  mockLibrary(t)
+  const [root] = createWorktrees(t)
+  const { connections, warnings, guard, agents } = await runPlugin({ workspaces: [root], fail: true })
+  assert.match(warnings[0], /fixture mount failure/)
+  assert.equal(connections.length, 1)
+  assert.equal(connections[0].settings.transport, 'stdio')
+  assert.equal(connections[0].disposed, true)
+  assert.match(guard({ name: 'mcp__unreal-mcp__ue_status', agent: agents[0] }), /No Unreal MCP/)
 })
 
 test('all form-built endpoints stay on HTTP loopback with no URL credentials', async () => {
   for (const path of validPaths) {
-    const result = await runPlugin({ raw: { port: 9999, path } })
-    const url = new URL(result.writes[0].url)
+    const result = await runPlugin({ raw: { mode: 'manual', port: 9999, path } })
+    const url = new URL(result.connections[0].settings.url)
     assert.equal(url.origin, 'http://127.0.0.1:9999')
     assert.equal(url.username, '')
     assert.equal(url.password, '')
@@ -130,7 +219,7 @@ test('all form-built endpoints stay on HTTP loopback with no URL credentials', a
 })
 
 test('missing configEditor or HMR does not prevent skill registration', async () => {
-  for (const options of [{ noEditor: true }, { noHmr: true, raw: { port: 9999 } }]) {
+  for (const options of [{}, { raw: { mode: 'manual', port: 9999 } }]) {
     const result = await runPlugin(options)
     assert.deepEqual(result.skills.map((skill) => skill.name).sort(), linked ? ['all-skills', ...baseSkills] : baseSkills)
     assert.equal(result.warnings.length, 0)
@@ -192,9 +281,11 @@ test('the explicit library root wins over legacy resources and resolves the scri
   assert.equal(resolveLibrary(entry).root, entry)
   writeFileSync(config, JSON.stringify({ root: library.replaceAll('\\', '/') }))
   const insights = join(library, 'scripts', 'insights_mcp.py')
-  assert.deepEqual(resolveLibrary(entry), { root: library, insights })
+  assert.deepEqual(resolveLibrary(entry), { root: library, insights, router: undefined })
+  const router = join(library, 'scripts', 'ue_mcp_router.py')
+  writeFileSync(router, '')
   rmSync(insights)
-  assert.deepEqual(resolveLibrary(entry), { root: library, insights: undefined })
+  assert.deepEqual(resolveLibrary(entry), { root: library, insights: undefined, router })
 })
 
 test('invalid library settings never select stale scripts', t => {
@@ -214,15 +305,12 @@ test('a checkout without library resources still registers the four core skills'
       return stat(file, options)
     })
   }
-  const result = await runPlugin()
+  const [root] = createWorktrees(t)
+  const result = await runPlugin({ workspaces: [root], raw: { port: 9999 } })
   assert.deepEqual(result.skills.map(skill => skill.name).sort(), baseSkills)
-  assert.deepEqual(result.writes, [])
-})
-
-test('a rejected config edit reports a warning without an unhandled rejection', async () => {
-  const result = await runPlugin({ raw: { port: 9999 }, rejectEdit: true })
-  assert.equal(result.writes.length, 0)
-  assert.match(result.warnings[0], /could not sync unreal-mcp url.*fixture edit failure/)
+  assert.deepEqual(result.connections, [])
+  assert.match(result.warnings[0], /ue_mcp_router.py/)
+  assert.match(result.contexts[0].text({ agent: result.agents[0] }), /requires a linked library/)
 })
 
 test('project context uses the real skill files and detects parent project roots', async (t) => {
@@ -250,25 +338,28 @@ test('project context uses the real skill files and detects parent project roots
   assert.equal(note(undefined), '')
 })
 
-test('a committed volatile endpoint change syncs the MCP row without a re-apply', async () => {
-  // The Loader treats volatile-only config changes as a no-remount update and
-  // announces them on the fiber's context; the host half must sync on that.
-  const live = { port: 8000, path: '/mcp' }
-  const config = { port: { get: () => live.port }, path: { get: () => live.path } }
-  const result = await runPlugin({ config })
-  assert.deepEqual(result.writes, [], 'the default endpoint must not write')
-  const volatileUpdate = result.handlers.get('loader/volatile-update')
-  assert.equal(typeof volatileUpdate, 'function')
-  volatileUpdate([['path']])
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.deepEqual(result.writes, [], 'unrelated volatile fields must not trigger a write')
-  live.port = 9999
-  volatileUpdate([['port']])
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.writes.length, 1)
-  assert.equal(result.writes[0].url, 'http://127.0.0.1:9999/mcp')
-  assert.equal(result.writes[0].toolCallTimeoutMs, defaults.toolCallTimeoutMs)
-  volatileUpdate([['port']])
-  await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result.writes.length, 1, 'the same desired endpoint must not write twice')
+test('saving a mode or manual port rebinds active agents without changing the profile template', async t => {
+  mockLibrary(t)
+  const [root] = createWorktrees(t)
+  const live = { mode: 'auto', port: 9999, path: '/mcp' }
+  const config = Object.fromEntries(Object.keys(live).map(key => [key, { get: () => live[key] }]))
+  const { connections, handlers } = await runPlugin({ config, workspaces: [root] })
+  const refresh = async key => {
+    handlers.get('loader/volatile-update')([[key]])
+    await settle()
+  }
+  await refresh('port')
+  assert.equal(connections.length, 1)
+  live.mode = 'manual'
+  await refresh('mode')
+  assert.equal(connections[0].disposed, true)
+  assert.equal(connections[1].settings.url, 'http://127.0.0.1:9999/mcp')
+  live.port = 7788
+  await refresh('port')
+  assert.equal(connections[1].disposed, true)
+  assert.equal(connections[2].settings.url, 'http://127.0.0.1:7788/mcp')
+  live.mode = 'auto'
+  await refresh('mode')
+  assert.equal(connections[2].disposed, true)
+  assert.equal(connections[3].settings.transport, 'stdio')
 })
